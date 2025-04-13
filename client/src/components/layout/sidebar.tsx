@@ -1,0 +1,114 @@
+import { Link } from 'wouter';
+
+type SidebarProps = {
+  className?: string;
+  onLogout: () => void;
+  userInitials: string;
+  userName: string;
+  userRole: string;
+  currentPath: string;
+  onNavigate?: () => void;
+};
+
+const Sidebar = ({ 
+  className = '', 
+  onLogout, 
+  userInitials,
+  userName,
+  userRole,
+  currentPath,
+  onNavigate 
+}: SidebarProps) => {
+  
+  // Navigation items with icon names and paths
+  const mainNavItems = [
+    { name: 'Dashboard', icon: 'dashboard', path: '/' },
+    { name: 'Loan Origination', icon: 'account_balance_wallet', path: '/loan-origination' },
+    { name: 'Loan Management', icon: 'description', path: '/loan-management' },
+    { name: 'Collateral Management', icon: 'inventory_2', path: '/collateral-management' },
+    { name: 'Pricing & MTM', icon: 'price_change', path: '/pricing' },
+  ];
+
+  const operationsNavItems = [
+    { name: 'Borrowers', icon: 'people', path: '/borrowers' },
+    { name: 'Warehouse Receipts', icon: 'warehouse', path: '/warehouse-receipts' },
+    { name: 'Disbursements', icon: 'payments', path: '/disbursements' },
+    { name: 'Repayments', icon: 'receipt_long', path: '/repayments' },
+  ];
+
+  const complianceNavItems = [
+    { name: 'Reports', icon: 'summarize', path: '/reports' },
+    { name: 'Audit Logs', icon: 'fact_check', path: '/audit-logs' },
+    { name: 'Settings', icon: 'settings', path: '/settings' },
+  ];
+
+  // Check if path is active
+  const isActive = (path: string) => {
+    if (path === '/' && currentPath === '/') return true;
+    if (path !== '/' && currentPath.startsWith(path)) return true;
+    return false;
+  };
+
+  // Navigation link component
+  const NavLink = ({ name, icon, path }: { name: string, icon: string, path: string }) => {
+    const active = isActive(path);
+    return (
+      <Link href={path} onClick={onNavigate}>
+        <a className={`flex items-center px-4 py-2 text-primary-100 ${active ? 'bg-primary-700' : 'hover:bg-primary-700'}`}>
+          <span className="material-icons mr-3 text-primary-300">{icon}</span>
+          {name}
+        </a>
+      </Link>
+    );
+  };
+
+  return (
+    <aside className={`flex-col w-64 bg-primary-800 text-white ${className}`}>
+      <div className="p-4 border-b border-primary-700">
+        <h1 className="text-xl font-semibold flex items-center">
+          <span className="material-icons mr-2">account_balance</span>
+          FinLend Pro
+        </h1>
+        <p className="text-xs text-primary-100 mt-1">Digital Lending Platform</p>
+      </div>
+      
+      <nav className="flex-1 overflow-y-auto py-4">
+        <div className="px-4 mb-2 text-xs font-semibold text-primary-300 uppercase">Main</div>
+        {mainNavItems.map((item) => (
+          <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+        ))}
+        
+        <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Operations</div>
+        {operationsNavItems.map((item) => (
+          <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+        ))}
+        
+        <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Compliance</div>
+        {complianceNavItems.map((item) => (
+          <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+        ))}
+      </nav>
+      
+      <div className="p-4 border-t border-primary-700">
+        <div className="flex items-center">
+          <div className="w-8 h-8 rounded-full bg-primary-600 flex items-center justify-center">
+            <span>{userInitials}</span>
+          </div>
+          <div className="ml-3">
+            <p className="text-sm font-medium">{userName}</p>
+            <p className="text-xs text-primary-300 capitalize">{userRole}</p>
+          </div>
+          <button 
+            className="ml-auto text-primary-300 hover:text-white"
+            onClick={onLogout}
+            aria-label="Logout"
+          >
+            <span className="material-icons">logout</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;

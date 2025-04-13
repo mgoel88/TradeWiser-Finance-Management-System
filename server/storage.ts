@@ -1,0 +1,449 @@
+import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts } from "@shared/schema";
+import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert } from "@shared/schema";
+import { db, pool } from "./db";
+import { eq, and, desc, gte, lte } from "drizzle-orm";
+import * as expressSession from "express-session";
+import connectPg from "connect-pg-simple";
+
+const PostgresSessionStore = connectPg(expressSession);
+
+// modify the interface with any CRUD methods
+// you might need
+
+export interface IStorage {
+  // Session Store
+  sessionStore: expressSession.Store;
+  
+  // User Management
+  getUser(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<User>): Promise<User | undefined>;
+  
+  // Borrower Management
+  getBorrower(id: number): Promise<Borrower | undefined>;
+  getBorrowerByUserId(userId: number): Promise<Borrower | undefined>;
+  createBorrower(borrower: InsertBorrower): Promise<Borrower>;
+  updateBorrower(id: number, data: Partial<Borrower>): Promise<Borrower | undefined>;
+  
+  // Warehouse Receipt Management
+  getWarehouseReceipt(id: number): Promise<WarehouseReceipt | undefined>;
+  getWarehouseReceiptByNumber(receiptNumber: string): Promise<WarehouseReceipt | undefined>;
+  getWarehouseReceiptsByBorrowerId(borrowerId: number): Promise<WarehouseReceipt[]>;
+  createWarehouseReceipt(warehouseReceipt: InsertWarehouseReceipt): Promise<WarehouseReceipt>;
+  updateWarehouseReceipt(id: number, data: Partial<WarehouseReceipt>): Promise<WarehouseReceipt | undefined>;
+  
+  // Commodity Price Management
+  getCommodityPrice(id: number): Promise<CommodityPrice | undefined>;
+  getLatestCommodityPrices(): Promise<CommodityPrice[]>;
+  getCommodityPriceByNameAndGrade(name: string, grade: string): Promise<CommodityPrice | undefined>;
+  createCommodityPrice(commodityPrice: InsertCommodityPrice): Promise<CommodityPrice>;
+  
+  // Credit Line Management
+  getCreditLine(id: number): Promise<CreditLine | undefined>;
+  getCreditLinesByBorrowerId(borrowerId: number): Promise<CreditLine[]>;
+  createCreditLine(creditLine: InsertCreditLine): Promise<CreditLine>;
+  updateCreditLine(id: number, data: Partial<CreditLine>): Promise<CreditLine | undefined>;
+  
+  // Loan Management
+  getLoan(id: number): Promise<Loan | undefined>;
+  getLoanByNumber(loanNumber: string): Promise<Loan | undefined>;
+  getLoansByBorrowerId(borrowerId: number): Promise<Loan[]>;
+  getRecentLoans(limit: number): Promise<Loan[]>;
+  createLoan(loan: InsertLoan): Promise<Loan>;
+  updateLoan(id: number, data: Partial<Loan>): Promise<Loan | undefined>;
+  
+  // Loan Collateral Management
+  getLoanCollateral(id: number): Promise<LoanCollateral | undefined>;
+  getLoanCollateralsByLoanId(loanId: number): Promise<LoanCollateral[]>;
+  createLoanCollateral(loanCollateral: InsertLoanCollateral): Promise<LoanCollateral>;
+  updateLoanCollateral(id: number, data: Partial<LoanCollateral>): Promise<LoanCollateral | undefined>;
+  
+  // Transaction Management
+  getTransaction(id: number): Promise<Transaction | undefined>;
+  getTransactionsByLoanId(loanId: number): Promise<Transaction[]>;
+  getRecentTransactions(limit: number): Promise<Transaction[]>;
+  createTransaction(transaction: InsertTransaction): Promise<Transaction>;
+  updateTransaction(id: number, data: Partial<Transaction>): Promise<Transaction | undefined>;
+  
+  // Interest Calculation Management
+  getInterestCalculation(id: number): Promise<InterestCalculation | undefined>;
+  getInterestCalculationsByLoanId(loanId: number): Promise<InterestCalculation[]>;
+  createInterestCalculation(interestCalculation: InsertInterestCalculation): Promise<InterestCalculation>;
+  updateInterestCalculation(id: number, data: Partial<InterestCalculation>): Promise<InterestCalculation | undefined>;
+  
+  // Audit Log Management
+  createAuditLog(auditLog: InsertAuditLog): Promise<AuditLog>;
+  getRecentAuditLogs(limit: number): Promise<AuditLog[]>;
+  
+  // Alert Management
+  getAlert(id: number): Promise<Alert | undefined>;
+  getActiveAlerts(): Promise<Alert[]>;
+  createAlert(alert: InsertAlert): Promise<Alert>;
+  updateAlert(id: number, data: Partial<Alert>): Promise<Alert | undefined>;
+}
+
+export class DatabaseStorage implements IStorage {
+  sessionStore: expressSession.Store;
+  
+  constructor() {
+    this.sessionStore = new PostgresSessionStore({ 
+      pool, 
+      createTableIfMissing: true 
+    });
+  }
+
+  // User Management
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async updateUser(id: number, data: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(data)
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  // Borrower Management
+  async getBorrower(id: number): Promise<Borrower | undefined> {
+    const [borrower] = await db.select().from(borrowers).where(eq(borrowers.id, id));
+    return borrower;
+  }
+  
+  async getBorrowerByUserId(userId: number): Promise<Borrower | undefined> {
+    const [borrower] = await db.select().from(borrowers).where(eq(borrowers.userId, userId));
+    return borrower;
+  }
+  
+  async createBorrower(insertBorrower: InsertBorrower): Promise<Borrower> {
+    const [borrower] = await db
+      .insert(borrowers)
+      .values(insertBorrower)
+      .returning();
+    return borrower;
+  }
+  
+  async updateBorrower(id: number, data: Partial<Borrower>): Promise<Borrower | undefined> {
+    const [borrower] = await db
+      .update(borrowers)
+      .set(data)
+      .where(eq(borrowers.id, id))
+      .returning();
+    return borrower;
+  }
+
+  // Warehouse Receipt Management
+  async getWarehouseReceipt(id: number): Promise<WarehouseReceipt | undefined> {
+    const [receipt] = await db.select().from(warehouseReceipts).where(eq(warehouseReceipts.id, id));
+    return receipt;
+  }
+  
+  async getWarehouseReceiptByNumber(receiptNumber: string): Promise<WarehouseReceipt | undefined> {
+    const [receipt] = await db.select().from(warehouseReceipts)
+      .where(eq(warehouseReceipts.receiptNumber, receiptNumber));
+    return receipt;
+  }
+  
+  async getWarehouseReceiptsByBorrowerId(borrowerId: number): Promise<WarehouseReceipt[]> {
+    return await db.select().from(warehouseReceipts)
+      .where(eq(warehouseReceipts.borrowerId, borrowerId));
+  }
+  
+  async createWarehouseReceipt(insertWarehouseReceipt: InsertWarehouseReceipt): Promise<WarehouseReceipt> {
+    const [receipt] = await db
+      .insert(warehouseReceipts)
+      .values(insertWarehouseReceipt)
+      .returning();
+    return receipt;
+  }
+  
+  async updateWarehouseReceipt(id: number, data: Partial<WarehouseReceipt>): Promise<WarehouseReceipt | undefined> {
+    const [receipt] = await db
+      .update(warehouseReceipts)
+      .set(data)
+      .where(eq(warehouseReceipts.id, id))
+      .returning();
+    return receipt;
+  }
+
+  // Commodity Price Management
+  async getCommodityPrice(id: number): Promise<CommodityPrice | undefined> {
+    const [price] = await db.select().from(commodityPrices).where(eq(commodityPrices.id, id));
+    return price;
+  }
+  
+  async getLatestCommodityPrices(): Promise<CommodityPrice[]> {
+    // Get the latest price for each commodity and grade combination
+    const distinctCommodities = await db.select({
+      commodityName: commodityPrices.commodityName,
+      commodityGrade: commodityPrices.commodityGrade,
+    })
+    .from(commodityPrices)
+    .groupBy(commodityPrices.commodityName, commodityPrices.commodityGrade);
+    
+    const result: CommodityPrice[] = [];
+    
+    for (const commodity of distinctCommodities) {
+      const [latestPrice] = await db.select()
+        .from(commodityPrices)
+        .where(
+          and(
+            eq(commodityPrices.commodityName, commodity.commodityName),
+            eq(commodityPrices.commodityGrade, commodity.commodityGrade)
+          )
+        )
+        .orderBy(desc(commodityPrices.priceDate))
+        .limit(1);
+      
+      if (latestPrice) {
+        result.push(latestPrice);
+      }
+    }
+    
+    return result;
+  }
+  
+  async getCommodityPriceByNameAndGrade(name: string, grade: string): Promise<CommodityPrice | undefined> {
+    const [price] = await db.select()
+      .from(commodityPrices)
+      .where(
+        and(
+          eq(commodityPrices.commodityName, name),
+          eq(commodityPrices.commodityGrade, grade)
+        )
+      )
+      .orderBy(desc(commodityPrices.priceDate))
+      .limit(1);
+    
+    return price;
+  }
+  
+  async createCommodityPrice(insertCommodityPrice: InsertCommodityPrice): Promise<CommodityPrice> {
+    const [price] = await db
+      .insert(commodityPrices)
+      .values(insertCommodityPrice)
+      .returning();
+    return price;
+  }
+
+  // Credit Line Management
+  async getCreditLine(id: number): Promise<CreditLine | undefined> {
+    const [creditLine] = await db.select().from(creditLines).where(eq(creditLines.id, id));
+    return creditLine;
+  }
+  
+  async getCreditLinesByBorrowerId(borrowerId: number): Promise<CreditLine[]> {
+    return await db.select().from(creditLines)
+      .where(eq(creditLines.borrowerId, borrowerId));
+  }
+  
+  async createCreditLine(insertCreditLine: InsertCreditLine): Promise<CreditLine> {
+    const [creditLine] = await db
+      .insert(creditLines)
+      .values(insertCreditLine)
+      .returning();
+    return creditLine;
+  }
+  
+  async updateCreditLine(id: number, data: Partial<CreditLine>): Promise<CreditLine | undefined> {
+    const [creditLine] = await db
+      .update(creditLines)
+      .set(data)
+      .where(eq(creditLines.id, id))
+      .returning();
+    return creditLine;
+  }
+
+  // Loan Management
+  async getLoan(id: number): Promise<Loan | undefined> {
+    const [loan] = await db.select().from(loans).where(eq(loans.id, id));
+    return loan;
+  }
+  
+  async getLoanByNumber(loanNumber: string): Promise<Loan | undefined> {
+    const [loan] = await db.select().from(loans)
+      .where(eq(loans.loanNumber, loanNumber));
+    return loan;
+  }
+  
+  async getLoansByBorrowerId(borrowerId: number): Promise<Loan[]> {
+    return await db.select().from(loans)
+      .where(eq(loans.borrowerId, borrowerId));
+  }
+  
+  async getRecentLoans(limit: number): Promise<Loan[]> {
+    return await db.select().from(loans)
+      .orderBy(desc(loans.createdAt))
+      .limit(limit);
+  }
+  
+  async createLoan(insertLoan: InsertLoan): Promise<Loan> {
+    const [loan] = await db
+      .insert(loans)
+      .values(insertLoan)
+      .returning();
+    return loan;
+  }
+  
+  async updateLoan(id: number, data: Partial<Loan>): Promise<Loan | undefined> {
+    const [loan] = await db
+      .update(loans)
+      .set(data)
+      .where(eq(loans.id, id))
+      .returning();
+    return loan;
+  }
+
+  // Loan Collateral Management
+  async getLoanCollateral(id: number): Promise<LoanCollateral | undefined> {
+    const [collateral] = await db.select().from(loanCollaterals).where(eq(loanCollaterals.id, id));
+    return collateral;
+  }
+  
+  async getLoanCollateralsByLoanId(loanId: number): Promise<LoanCollateral[]> {
+    return await db.select().from(loanCollaterals)
+      .where(eq(loanCollaterals.loanId, loanId));
+  }
+  
+  async createLoanCollateral(insertLoanCollateral: InsertLoanCollateral): Promise<LoanCollateral> {
+    const [collateral] = await db
+      .insert(loanCollaterals)
+      .values(insertLoanCollateral)
+      .returning();
+    return collateral;
+  }
+  
+  async updateLoanCollateral(id: number, data: Partial<LoanCollateral>): Promise<LoanCollateral | undefined> {
+    const [collateral] = await db
+      .update(loanCollaterals)
+      .set(data)
+      .where(eq(loanCollaterals.id, id))
+      .returning();
+    return collateral;
+  }
+
+  // Transaction Management
+  async getTransaction(id: number): Promise<Transaction | undefined> {
+    const [transaction] = await db.select().from(transactions).where(eq(transactions.id, id));
+    return transaction;
+  }
+  
+  async getTransactionsByLoanId(loanId: number): Promise<Transaction[]> {
+    return await db.select().from(transactions)
+      .where(eq(transactions.loanId, loanId));
+  }
+  
+  async getRecentTransactions(limit: number): Promise<Transaction[]> {
+    return await db.select().from(transactions)
+      .orderBy(desc(transactions.transactionDate))
+      .limit(limit);
+  }
+  
+  async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
+    const [transaction] = await db
+      .insert(transactions)
+      .values(insertTransaction)
+      .returning();
+    return transaction;
+  }
+  
+  async updateTransaction(id: number, data: Partial<Transaction>): Promise<Transaction | undefined> {
+    const [transaction] = await db
+      .update(transactions)
+      .set(data)
+      .where(eq(transactions.id, id))
+      .returning();
+    return transaction;
+  }
+
+  // Interest Calculation Management
+  async getInterestCalculation(id: number): Promise<InterestCalculation | undefined> {
+    const [calculation] = await db.select().from(interestCalculations).where(eq(interestCalculations.id, id));
+    return calculation;
+  }
+  
+  async getInterestCalculationsByLoanId(loanId: number): Promise<InterestCalculation[]> {
+    return await db.select().from(interestCalculations)
+      .where(eq(interestCalculations.loanId, loanId));
+  }
+  
+  async createInterestCalculation(insertInterestCalculation: InsertInterestCalculation): Promise<InterestCalculation> {
+    const [calculation] = await db
+      .insert(interestCalculations)
+      .values(insertInterestCalculation)
+      .returning();
+    return calculation;
+  }
+  
+  async updateInterestCalculation(id: number, data: Partial<InterestCalculation>): Promise<InterestCalculation | undefined> {
+    const [calculation] = await db
+      .update(interestCalculations)
+      .set(data)
+      .where(eq(interestCalculations.id, id))
+      .returning();
+    return calculation;
+  }
+
+  // Audit Log Management
+  async createAuditLog(insertAuditLog: InsertAuditLog): Promise<AuditLog> {
+    const [log] = await db
+      .insert(auditLogs)
+      .values(insertAuditLog)
+      .returning();
+    return log;
+  }
+  
+  async getRecentAuditLogs(limit: number): Promise<AuditLog[]> {
+    return await db.select().from(auditLogs)
+      .orderBy(desc(auditLogs.timestamp))
+      .limit(limit);
+  }
+
+  // Alert Management
+  async getAlert(id: number): Promise<Alert | undefined> {
+    const [alert] = await db.select().from(alerts).where(eq(alerts.id, id));
+    return alert;
+  }
+  
+  async getActiveAlerts(): Promise<Alert[]> {
+    return await db.select().from(alerts)
+      .where(eq(alerts.status, 'active'))
+      .orderBy(desc(alerts.generatedAt));
+  }
+  
+  async createAlert(insertAlert: InsertAlert): Promise<Alert> {
+    const [alert] = await db
+      .insert(alerts)
+      .values(insertAlert)
+      .returning();
+    return alert;
+  }
+  
+  async updateAlert(id: number, data: Partial<Alert>): Promise<Alert | undefined> {
+    const [alert] = await db
+      .update(alerts)
+      .set(data)
+      .where(eq(alerts.id, id))
+      .returning();
+    return alert;
+  }
+}
+
+export const storage = new DatabaseStorage();
