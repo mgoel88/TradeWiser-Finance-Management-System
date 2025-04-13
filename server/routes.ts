@@ -293,7 +293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/credit-lines", ensureAuthenticated, createAuditLog("CREATE", "credit_line"), async (req, res) => {
+  app.post("/api/credit-lines", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_CREDIT_LINES), createAuditLog("CREATE", "credit_line"), async (req, res) => {
     try {
       const validatedData = insertCreditLineSchema.parse(req.body);
       const newCreditLine = await storage.createCreditLine(validatedData);
@@ -307,7 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/credit-lines/:id", ensureAuthenticated, createAuditLog("UPDATE", "credit_line"), async (req, res) => {
+  app.patch("/api/credit-lines/:id", isAuthenticated, hasPermissionMiddleware(Permission.MODIFY_CREDIT_LINES), createAuditLog("UPDATE", "credit_line"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -324,7 +324,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Loans
-  app.get("/api/loans", ensureAuthenticated, async (req, res) => {
+  app.get("/api/loans", isAuthenticated, apiAccessControl(ApiResource.LOANS), async (req, res) => {
     try {
       const borrowerId = parseInt(req.query.borrowerId as string);
       let loans;
@@ -353,7 +353,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get("/api/loans/:id", ensureAuthenticated, async (req, res) => {
+  app.get("/api/loans/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_LOANS), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const loan = await storage.getLoan(id);
@@ -369,7 +369,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/loans", ensureAuthenticated, createAuditLog("CREATE", "loan"), async (req, res) => {
+  app.post("/api/loans", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_LOANS), createAuditLog("CREATE", "loan"), async (req, res) => {
     try {
       const validatedData = insertLoanSchema.parse(req.body);
       
@@ -387,7 +387,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/loans/:id", ensureAuthenticated, createAuditLog("UPDATE", "loan"), async (req, res) => {
+  app.patch("/api/loans/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_LOANS), createAuditLog("UPDATE", "loan"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -407,7 +407,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Loan Collaterals
-  app.get("/api/loan-collaterals", ensureAuthenticated, async (req, res) => {
+  app.get("/api/loan-collaterals", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLLATERALS), async (req, res) => {
     try {
       const loanId = parseInt(req.query.loanId as string);
       if (!loanId) {
@@ -422,7 +422,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/loan-collaterals", ensureAuthenticated, createAuditLog("CREATE", "loan_collateral"), async (req, res) => {
+  app.post("/api/loan-collaterals", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_COLLATERALS), createAuditLog("CREATE", "loan_collateral"), async (req, res) => {
     try {
       const validatedData = insertLoanCollateralSchema.parse(req.body);
       const newCollateral = await storage.createLoanCollateral(validatedData);
@@ -445,7 +445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/loan-collaterals/:id", ensureAuthenticated, createAuditLog("UPDATE", "loan_collateral"), async (req, res) => {
+  app.patch("/api/loan-collaterals/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_COLLATERALS), createAuditLog("UPDATE", "loan_collateral"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -472,7 +472,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Transactions
-  app.get("/api/transactions", ensureAuthenticated, async (req, res) => {
+  app.get("/api/transactions", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_TRANSACTIONS), async (req, res) => {
     try {
       const loanId = parseInt(req.query.loanId as string);
       let transactions;
@@ -490,7 +490,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/transactions", ensureAuthenticated, createAuditLog("CREATE", "transaction"), async (req, res) => {
+  app.post("/api/transactions", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_TRANSACTIONS), createAuditLog("CREATE", "transaction"), async (req, res) => {
     try {
       const validatedData = insertTransactionSchema.parse(req.body);
       
@@ -546,7 +546,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // Co-Lending Partner Management Routes
-  app.get("/api/lending-partners", ensureAuthenticated, async (req, res) => {
+  app.get("/api/lending-partners", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_LENDING_PARTNERS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -561,7 +561,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/lending-partners/:id", ensureAuthenticated, async (req, res) => {
+  app.get("/api/lending-partners/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_LENDING_PARTNERS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -579,7 +579,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/lending-partners", ensureAuthenticated, createAuditLog("CREATE", "lending_partner"), async (req, res) => {
+  app.post("/api/lending-partners", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_LENDING_PARTNERS), createAuditLog("CREATE", "lending_partner"), async (req, res) => {
     try {
       // Check role - only admin can create
       if (req.user.role !== "admin") {
@@ -601,7 +601,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/lending-partners/:id", ensureAuthenticated, createAuditLog("UPDATE", "lending_partner"), async (req, res) => {
+  app.patch("/api/lending-partners/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_LENDING_PARTNERS), createAuditLog("UPDATE", "lending_partner"), async (req, res) => {
     try {
       // Check role - only admin can update
       if (req.user.role !== "admin") {
@@ -625,7 +625,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Co-Lending Arrangement Routes
-  app.get("/api/co-lending-arrangements", ensureAuthenticated, async (req, res) => {
+  app.get("/api/co-lending-arrangements", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLENDING_ARRANGEMENTS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -640,7 +640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/co-lending-arrangements/:id", ensureAuthenticated, async (req, res) => {
+  app.get("/api/co-lending-arrangements/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_ARRANGEMENTS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
