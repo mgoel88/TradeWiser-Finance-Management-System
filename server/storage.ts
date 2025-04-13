@@ -1,5 +1,5 @@
-import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts } from "@shared/schema";
-import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert } from "@shared/schema";
+import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts, lendingPartners, coLendingArrangements, coLendingParticipations } from "@shared/schema";
+import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert, type LendingPartner, type InsertLendingPartner, type CoLendingArrangement, type InsertCoLendingArrangement, type CoLendingParticipation, type InsertCoLendingParticipation } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, desc, gte, lte } from "drizzle-orm";
 import * as expressSession from "express-session";
@@ -81,6 +81,27 @@ export interface IStorage {
   getActiveAlerts(): Promise<Alert[]>;
   createAlert(alert: InsertAlert): Promise<Alert>;
   updateAlert(id: number, data: Partial<Alert>): Promise<Alert | undefined>;
+  
+  // Lending Partner Management
+  getLendingPartner(id: number): Promise<LendingPartner | undefined>;
+  getLendingPartners(): Promise<LendingPartner[]>;
+  createLendingPartner(partner: Partial<LendingPartner>): Promise<LendingPartner>;
+  updateLendingPartner(id: number, data: Partial<LendingPartner>): Promise<LendingPartner | undefined>;
+  
+  // Co-Lending Arrangement Management
+  getCoLendingArrangement(id: number): Promise<CoLendingArrangement | undefined>;
+  getCoLendingArrangements(): Promise<CoLendingArrangement[]>;
+  getCoLendingArrangementsByPartnerId(partnerId: number): Promise<CoLendingArrangement[]>;
+  createCoLendingArrangement(arrangement: Partial<CoLendingArrangement>): Promise<CoLendingArrangement>;
+  updateCoLendingArrangement(id: number, data: Partial<CoLendingArrangement>): Promise<CoLendingArrangement | undefined>;
+  
+  // Co-Lending Participation Management
+  getCoLendingParticipation(id: number): Promise<CoLendingParticipation | undefined>;
+  getCoLendingParticipations(): Promise<CoLendingParticipation[]>;
+  getCoLendingParticipationsByLoanId(loanId: number): Promise<CoLendingParticipation[]>;
+  getCoLendingParticipationsByArrangementId(arrangementId: number): Promise<CoLendingParticipation[]>;
+  createCoLendingParticipation(participation: Partial<CoLendingParticipation>): Promise<CoLendingParticipation>;
+  updateCoLendingParticipation(id: number, data: Partial<CoLendingParticipation>): Promise<CoLendingParticipation | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -443,6 +464,108 @@ export class DatabaseStorage implements IStorage {
       .where(eq(alerts.id, id))
       .returning();
     return alert;
+  }
+
+  // Lending Partner Management
+  async getLendingPartner(id: number): Promise<LendingPartner | undefined> {
+    const [partner] = await db.select().from(lendingPartners).where(eq(lendingPartners.id, id));
+    return partner;
+  }
+  
+  async getLendingPartners(): Promise<LendingPartner[]> {
+    return await db.select().from(lendingPartners)
+      .orderBy(lendingPartners.name);
+  }
+  
+  async createLendingPartner(partner: Partial<LendingPartner>): Promise<LendingPartner> {
+    const [newPartner] = await db
+      .insert(lendingPartners)
+      .values(partner)
+      .returning();
+    return newPartner;
+  }
+  
+  async updateLendingPartner(id: number, data: Partial<LendingPartner>): Promise<LendingPartner | undefined> {
+    const [partner] = await db
+      .update(lendingPartners)
+      .set(data)
+      .where(eq(lendingPartners.id, id))
+      .returning();
+    return partner;
+  }
+  
+  // Co-Lending Arrangement Management
+  async getCoLendingArrangement(id: number): Promise<CoLendingArrangement | undefined> {
+    const [arrangement] = await db.select().from(coLendingArrangements).where(eq(coLendingArrangements.id, id));
+    return arrangement;
+  }
+  
+  async getCoLendingArrangements(): Promise<CoLendingArrangement[]> {
+    return await db.select().from(coLendingArrangements)
+      .orderBy(desc(coLendingArrangements.createdAt));
+  }
+  
+  async getCoLendingArrangementsByPartnerId(partnerId: number): Promise<CoLendingArrangement[]> {
+    return await db.select().from(coLendingArrangements)
+      .where(eq(coLendingArrangements.partnerId, partnerId))
+      .orderBy(desc(coLendingArrangements.createdAt));
+  }
+  
+  async createCoLendingArrangement(arrangement: Partial<CoLendingArrangement>): Promise<CoLendingArrangement> {
+    const [newArrangement] = await db
+      .insert(coLendingArrangements)
+      .values(arrangement)
+      .returning();
+    return newArrangement;
+  }
+  
+  async updateCoLendingArrangement(id: number, data: Partial<CoLendingArrangement>): Promise<CoLendingArrangement | undefined> {
+    const [arrangement] = await db
+      .update(coLendingArrangements)
+      .set(data)
+      .where(eq(coLendingArrangements.id, id))
+      .returning();
+    return arrangement;
+  }
+  
+  // Co-Lending Participation Management
+  async getCoLendingParticipation(id: number): Promise<CoLendingParticipation | undefined> {
+    const [participation] = await db.select().from(coLendingParticipations).where(eq(coLendingParticipations.id, id));
+    return participation;
+  }
+  
+  async getCoLendingParticipations(): Promise<CoLendingParticipation[]> {
+    return await db.select().from(coLendingParticipations)
+      .orderBy(desc(coLendingParticipations.createdAt));
+  }
+  
+  async getCoLendingParticipationsByLoanId(loanId: number): Promise<CoLendingParticipation[]> {
+    return await db.select().from(coLendingParticipations)
+      .where(eq(coLendingParticipations.loanId, loanId))
+      .orderBy(desc(coLendingParticipations.createdAt));
+  }
+  
+  async getCoLendingParticipationsByArrangementId(arrangementId: number): Promise<CoLendingParticipation[]> {
+    return await db.select().from(coLendingParticipations)
+      .where(eq(coLendingParticipations.arrangementId, arrangementId))
+      .orderBy(desc(coLendingParticipations.createdAt));
+  }
+  
+  async createCoLendingParticipation(participation: Partial<CoLendingParticipation>): Promise<CoLendingParticipation> {
+    const [newParticipation] = await db
+      .insert(coLendingParticipations)
+      .values(participation)
+      .returning();
+    return newParticipation;
+  }
+  
+  async updateCoLendingParticipation(id: number, data: Partial<CoLendingParticipation>): Promise<CoLendingParticipation | undefined> {
+    const [participation] = await db
+      .update(coLendingParticipations)
+      .set(data)
+      .where(eq(coLendingParticipations.id, id))
+      .returning();
+    return participation;
   }
 }
 
