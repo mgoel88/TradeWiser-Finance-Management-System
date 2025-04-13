@@ -1,336 +1,265 @@
-import { Request, Response, NextFunction } from "express";
-import { ApiResource, Permission, UserRole, canAccessResource } from "../../shared/identity";
+import { Request, Response, NextFunction } from 'express';
+import { ApiResource, API_ACCESS_MAP, Permission, UserRole, hasPermission } from '@shared/identity';
+import { storage } from '../storage';
 
-// Middleware to ensure user is authenticated
-export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-  if (!req.isAuthenticated()) {
-    return res.status(401).json({ error: "Authentication required" });
+/**
+ * Middleware to check if user is authenticated
+ */
+export function isAuthenticated(req: Request, res: Response, next: NextFunction) {
+  if (req.isAuthenticated()) {
+    if (req.session.twoFactorVerified || !req.user.twoFactorEnabled) {
+      return next();
+    } else {
+      return res.status(403).json({ 
+        message: "Two-factor authentication required", 
+        requiresTwoFactor: true 
+      });
+    }
   }
-  next();
-};
+  
+  res.status(401).json({ message: "Not authenticated" });
+}
 
-// Middleware to check if user has a specific role
-export const requireRole = (role: UserRole) => {
+/**
+ * Middleware to check if user has a specific role
+ */
+export function hasRole(role: UserRole) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: "Authentication required" });
-    }
-
-    const userRole = req.user.role as UserRole;
-    
-    // Check role hierarchy
-    if (userRole !== role && !hasHigherRole(userRole, role)) {
-      return res.status(403).json({ 
-        error: "Insufficient permissions",
-        requiredRole: role,
-        userRole: userRole
-      });
+      return res.status(401).json({ message: "Not authenticated" });
     }
     
-    next();
+    if (req.user.role === UserRole.ADMIN || req.user.role === role) {
+      return next();
+    }
+    
+    res.status(403).json({ message: "Insufficient privileges" });
   };
-};
+}
 
-// Middleware to check if user has a specific permission
-export const requirePermission = (permission: Permission) => {
+/**
+ * Middleware to check if user has a specific permission
+ */
+export function hasPermissionMiddleware(permission: Permission) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: "Authentication required" });
-    }
-
-    const userRole = req.user.role as UserRole;
-    const customPermissions = req.user.customPermissions as Permission[] || [];
-    
-    if (!hasPermission(userRole, permission, customPermissions)) {
-      return res.status(403).json({ 
-        error: "Insufficient permissions",
-        requiredPermission: permission
-      });
+      return res.status(401).json({ message: "Not authenticated" });
     }
     
-    next();
+    // Parse custom permissions if available
+    const customPermissions = req.user.customPermissions 
+      ? JSON.parse(req.user.customPermissions) 
+      : [];
+    
+    if (
+      hasPermission(req.user.role as UserRole, permission, customPermissions) ||
+      req.user.role === UserRole.ADMIN
+    ) {
+      return next();
+    }
+    
+    // Log access denial
+    storage.createAuditLog({
+      userId: req.user.id,
+      action: "PERMISSION_DENIED",
+      entityType: "permission",
+      entityId: null,
+      details: { 
+        permission,
+        requestedUrl: req.originalUrl,
+        method: req.method
+      },
+      ipAddress: req.ip
+    }).catch(err => console.error("Failed to log permission denial:", err));
+    
+    res.status(403).json({ 
+      message: "Insufficient privileges", 
+      requiredPermission: permission 
+    });
   };
-};
+}
 
-// Middleware to check if user can access a resource with the current method
-export const requireResourceAccess = (resource: ApiResource) => {
+/**
+ * Middleware for API access control based on resource and HTTP method
+ */
+export function apiAccessControl(resource: ApiResource) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated()) {
-      return res.status(401).json({ error: "Authentication required" });
+      return res.status(401).json({ message: "Not authenticated" });
     }
-
-    const userRole = req.user.role as UserRole;
+    
     const method = req.method;
-    const customPermissions = req.user.customPermissions as Permission[] || [];
+    const requiredPermission = API_ACCESS_MAP[resource][method];
     
-    if (!canAccessResource(userRole, resource, method, customPermissions)) {
-      return res.status(403).json({ 
-        error: "Insufficient permissions for this resource",
+    // If no permission is defined for this method+resource, deny access
+    if (!requiredPermission) {
+      return res.status(405).json({ 
+        message: `Method ${method} not allowed for resource ${resource}` 
+      });
+    }
+    
+    // Parse custom permissions if available
+    const customPermissions = req.user.customPermissions 
+      ? JSON.parse(req.user.customPermissions) 
+      : [];
+    
+    if (
+      hasPermission(req.user.role as UserRole, requiredPermission, customPermissions) ||
+      req.user.role === UserRole.ADMIN
+    ) {
+      return next();
+    }
+    
+    // Log access denial
+    storage.createAuditLog({
+      userId: req.user.id,
+      action: "API_ACCESS_DENIED",
+      entityType: "resource",
+      entityId: null,
+      details: { 
         resource,
         method,
-        userRole
+        requiredPermission,
+        requestedUrl: req.originalUrl
+      },
+      ipAddress: req.ip
+    }).catch(err => console.error("Failed to log API access denial:", err));
+    
+    res.status(403).json({ 
+      message: "Insufficient privileges", 
+      requiredPermission 
+    });
+  };
+}
+
+/**
+ * Middleware to restrict access to entity owners
+ * Only allows entity owners or users with the specified override permission
+ */
+export function isEntityOwnerOrHasPermission(
+  getEntityOwnerId: (req: Request) => Promise<number | null>,
+  overridePermission: Permission
+) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    
+    // Parse custom permissions if available
+    const customPermissions = req.user.customPermissions 
+      ? JSON.parse(req.user.customPermissions) 
+      : [];
+    
+    // Admins and users with override permission can access any entity
+    if (req.user.role === UserRole.ADMIN || 
+        hasPermission(req.user.role as UserRole, overridePermission, customPermissions)) {
+      return next();
+    }
+    
+    try {
+      // Get the owner ID of the requested entity
+      const ownerId = await getEntityOwnerId(req);
+      
+      // If no owner found, deny access
+      if (ownerId === null) {
+        return res.status(404).json({ message: "Entity not found" });
+      }
+      
+      // If user is the owner, allow access
+      if (ownerId === req.user.id) {
+        return next();
+      }
+      
+      // If we reach here, the user is not the owner and doesn't have override permission
+      res.status(403).json({ message: "Insufficient privileges" });
+    } catch (error) {
+      console.error("Error in isEntityOwnerOrHasPermission middleware:", error);
+      res.status(500).json({ message: "Server error" });
+    }
+  };
+}
+
+/**
+ * Rate limiter middleware for API endpoints
+ */
+export function rateLimiter(
+  maxRequests: number = 100,
+  windowMs: number = 60 * 1000 // 1 minute
+) {
+  // Store request counts per IP
+  const requestCounts = new Map<string, { count: number, resetTime: number }>();
+  
+  return (req: Request, res: Response, next: NextFunction) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    
+    // Get or create request count for this IP
+    let requestInfo = requestCounts.get(ip);
+    if (!requestInfo || now > requestInfo.resetTime) {
+      requestInfo = { count: 0, resetTime: now + windowMs };
+      requestCounts.set(ip, requestInfo);
+    }
+    
+    // Increment request count
+    requestInfo.count++;
+    
+    // Check if rate limit exceeded
+    if (requestInfo.count > maxRequests) {
+      // Set rate limit headers
+      res.setHeader('X-RateLimit-Limit', maxRequests.toString());
+      res.setHeader('X-RateLimit-Remaining', '0');
+      res.setHeader('X-RateLimit-Reset', Math.ceil(requestInfo.resetTime / 1000).toString());
+      
+      return res.status(429).json({ 
+        message: 'Too many requests, please try again later',
+        retryAfter: Math.ceil((requestInfo.resetTime - now) / 1000)
       });
     }
     
+    // Set rate limit headers
+    res.setHeader('X-RateLimit-Limit', maxRequests.toString());
+    res.setHeader('X-RateLimit-Remaining', (maxRequests - requestInfo.count).toString());
+    res.setHeader('X-RateLimit-Reset', Math.ceil(requestInfo.resetTime / 1000).toString());
+    
     next();
   };
-};
+}
 
-// Middleware to enforce 2FA for sensitive operations if enabled for user
-export const require2FA = (req: Request, res: Response, next: NextFunction) => {
-  if (!req.isAuthenticated()) {
-    return res.status(401).json({ error: "Authentication required" });
-  }
-
-  const user = req.user;
+/**
+ * Security headers middleware
+ */
+export function securityHeaders(req: Request, res: Response, next: NextFunction) {
+  // Set security headers
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   
-  // If 2FA is enabled for user but not verified in this session
-  if (user.twoFactorEnabled && !req.session.twoFactorVerified) {
-    return res.status(403).json({ 
-      error: "Two-factor authentication required",
-      twoFactorRequired: true
-    });
+  // Set strict Content Security Policy in production
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'"
+    );
   }
   
   next();
-};
-
-// Middleware to log user actions for audit
-export const auditAction = (action: string, entityType: string) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
-    // Store original end method to intercept it later
-    const originalEnd = res.end;
-    const chunks: Buffer[] = [];
-    
-    // Override end method to capture response
-    res.end = function(chunk?: any, ...args: any[]) {
-      if (chunk) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      
-      // Call original end method
-      originalEnd.apply(res, [chunk, ...args]);
-      
-      // Log action if authenticated
-      if (req.isAuthenticated()) {
-        try {
-          const userId = req.user.id;
-          const details = {
-            url: req.originalUrl,
-            method: req.method,
-            params: req.params,
-            query: req.query,
-            body: req.body, // Sensitive data should be sanitized before logging
-            status: res.statusCode,
-            success: res.statusCode >= 200 && res.statusCode < 400
-          };
-          
-          // Store audit log - we'll implement this function in routes.ts
-          logAuditAction(userId, action, entityType, req.params.id, details);
-        } catch (err) {
-          console.error("Failed to log audit action:", err);
-        }
-      }
-    };
-    
-    next();
-  };
-};
-
-// Helper function to check role hierarchy
-function hasHigherRole(userRole: UserRole, requiredRole: UserRole): boolean {
-  const roleHierarchy: Record<UserRole, number> = {
-    [UserRole.ADMIN]: 100,
-    [UserRole.BOARD_MEMBER]: 90,
-    [UserRole.RISK_MANAGER]: 80,
-    [UserRole.TREASURY]: 70,
-    [UserRole.COMPLIANCE_OFFICER]: 60,
-    [UserRole.AUDITOR]: 50,
-    [UserRole.UNDERWRITER]: 40,
-    [UserRole.OPERATIONS]: 30,
-    [UserRole.LOAN_OFFICER]: 20,
-    [UserRole.BORROWER]: 10
-  };
-  
-  return roleHierarchy[userRole] >= roleHierarchy[requiredRole];
 }
 
-// Helper function to check permissions
-function hasPermission(
-  userRole: UserRole, 
-  permission: Permission,
-  customPermissions: Permission[] = []
-): boolean {
-  // Admin has all permissions
-  if (userRole === UserRole.ADMIN) {
-    return true;
+/**
+ * CSRF token validation middleware
+ */
+export function validateCsrfToken(req: Request, res: Response, next: NextFunction) {
+  // Skip for GET, HEAD, OPTIONS
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return next();
   }
   
-  // Check custom permissions
-  if (customPermissions.includes(permission)) {
-    return true;
+  const csrfToken = req.headers['x-csrf-token'];
+  
+  if (!csrfToken || csrfToken !== req.session.csrfToken) {
+    return res.status(403).json({ message: 'Invalid or missing CSRF token' });
   }
   
-  // Map of roles to permissions
-  const rolePermissionsMap: Record<UserRole, Permission[]> = {
-    [UserRole.BOARD_MEMBER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_REPORTS,
-      Permission.VIEW_REGULATORY_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_LENDING_PARTNERS,
-      Permission.VIEW_COLENDING_ARRANGEMENTS,
-    ],
-    [UserRole.RISK_MANAGER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.CREATE_CREDIT_LINES,
-      Permission.APPROVE_CREDIT_LINES,
-      Permission.MODIFY_CREDIT_LINES,
-      Permission.VIEW_REPORTS,
-      Permission.CREATE_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_PRICING,
-      Permission.UPDATE_PRICING,
-      Permission.RUN_MTM,
-      Permission.VIEW_LENDING_PARTNERS,
-      Permission.CREATE_LENDING_PARTNERS,
-      Permission.EDIT_LENDING_PARTNERS,
-      Permission.VIEW_COLENDING_ARRANGEMENTS,
-      Permission.CREATE_COLENDING_ARRANGEMENTS,
-      Permission.EDIT_COLENDING_ARRANGEMENTS,
-      Permission.OVERRIDE_COMPLIANCE_CHECKS,
-      Permission.VIEW_REGULATORY_REPORTS,
-    ],
-    [UserRole.TREASURY]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_LOANS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.APPROVE_CREDIT_LINES,
-      Permission.MODIFY_CREDIT_LINES,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.RECONCILE_TRANSACTIONS,
-      Permission.VIEW_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_LENDING_PARTNERS,
-      Permission.VIEW_COLENDING_ARRANGEMENTS,
-      Permission.CREATE_COLENDING_ARRANGEMENTS,
-      Permission.EDIT_COLENDING_ARRANGEMENTS,
-      Permission.VIEW_COLENDING_PARTICIPATIONS,
-      Permission.CREATE_COLENDING_PARTICIPATIONS,
-      Permission.EDIT_COLENDING_PARTICIPATIONS,
-    ],
-    [UserRole.COMPLIANCE_OFFICER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_USERS,
-      Permission.VIEW_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.VIEW_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_AUDIT_LOGS,
-      Permission.VIEW_REGULATORY_REPORTS,
-      Permission.VIEW_LENDING_PARTNERS,
-      Permission.VIEW_COLENDING_ARRANGEMENTS,
-      Permission.VIEW_COLENDING_PARTICIPATIONS,
-      Permission.VIEW_SETTINGS,
-      Permission.MODIFY_COMPLIANCE_SETTINGS,
-      Permission.GENERATE_REGULATORY_REPORTS,
-    ],
-    [UserRole.AUDITOR]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_USERS,
-      Permission.VIEW_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.VIEW_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_AUDIT_LOGS,
-      Permission.VIEW_REGULATORY_REPORTS,
-      Permission.VIEW_LENDING_PARTNERS,
-      Permission.VIEW_COLENDING_ARRANGEMENTS,
-      Permission.VIEW_COLENDING_PARTICIPATIONS,
-    ],
-    [UserRole.UNDERWRITER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.APPROVE_LOANS,
-      Permission.REJECT_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VERIFY_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.CREATE_CREDIT_LINES,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.VIEW_REPORTS,
-      Permission.CREATE_REPORTS,
-      Permission.EXPORT_REPORTS,
-      Permission.VIEW_PRICING,
-      Permission.RUN_MTM,
-    ],
-    [UserRole.OPERATIONS]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.DISBURSE_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.CREATE_TRANSACTIONS,
-      Permission.RECONCILE_TRANSACTIONS,
-      Permission.VIEW_REPORTS,
-      Permission.VIEW_COLENDING_PARTICIPATIONS,
-    ],
-    [UserRole.LOAN_OFFICER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_BORROWERS,
-      Permission.CREATE_BORROWERS,
-      Permission.EDIT_BORROWERS,
-      Permission.VIEW_LOANS,
-      Permission.CREATE_LOANS,
-      Permission.COLLECT_REPAYMENTS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_CREDIT_LINES,
-      Permission.VIEW_TRANSACTIONS,
-      Permission.CREATE_TRANSACTIONS,
-      Permission.VIEW_REPORTS,
-    ],
-    [UserRole.BORROWER]: [
-      Permission.VIEW_DASHBOARD,
-      Permission.VIEW_LOANS,
-      Permission.VIEW_COLLATERALS,
-      Permission.VIEW_WAREHOUSE_RECEIPTS,
-      Permission.VIEW_TRANSACTIONS,
-    ],
-  };
-  
-  // Check if the user's role has this permission
-  return rolePermissionsMap[userRole]?.includes(permission) || false;
-}
-
-// Log audit action placeholder - implement in routes.ts
-async function logAuditAction(
-  userId: number, 
-  action: string, 
-  entityType: string, 
-  entityId?: number,
-  details?: any
-) {
-  // This function will be implemented in routes.ts
-  // It will save audit logs to the database
-  console.log(`Audit log: User ${userId} performed ${action} on ${entityType} ${entityId || ''}`);
+  next();
 }

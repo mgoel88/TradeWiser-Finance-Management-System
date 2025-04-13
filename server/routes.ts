@@ -1,7 +1,8 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
+import { ApiResource, Permission, ActivityType } from "@shared/identity";
 import { 
   insertWarehouseReceiptSchema, 
   insertCommodityPriceSchema, 
@@ -15,29 +16,111 @@ import {
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
+import { WebSocketServer, WebSocket } from 'ws';
+import {
+  isAuthenticated,
+  apiAccessControl,
+  hasPermissionMiddleware,
+  rateLimiter,
+  securityHeaders
+} from './middleware/auth';
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Create HTTP server
+  const httpServer = createServer(app);
+  
+  // Set up WebSocket server for real-time alerts
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  // Track connected clients
+  const connectedClients = new Map<string, WebSocket>();
+  
+  wss.on('connection', (ws, req) => {
+    console.log('WebSocket client connected');
+    
+    // Extract user information from session
+    const sessionCookie = req.headers.cookie?.split(';')
+      .find(c => c.trim().startsWith('connect.sid='));
+    
+    if (sessionCookie) {
+      const sessionId = decodeURIComponent(sessionCookie.split('=')[1].split('.')[0].slice(2));
+      
+      // Store client connection with session ID as key
+      connectedClients.set(sessionId, ws);
+      
+      // Send initial connected message
+      ws.send(JSON.stringify({ 
+        type: 'connection_established',
+        message: 'Connected to secure alert system'
+      }));
+      
+      ws.on('message', (message) => {
+        try {
+          // Handle incoming messages if needed
+          const data = JSON.parse(message.toString());
+          console.log('Received websocket message:', data);
+          
+          // Example: client requests alerts
+          if (data.type === 'request_alerts') {
+            storage.getActiveAlerts()
+              .then(alerts => {
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({
+                    type: 'alerts',
+                    data: alerts
+                  }));
+                }
+              })
+              .catch(err => console.error('Error sending alerts:', err));
+          }
+        } catch (error) {
+          console.error('Error processing WebSocket message:', error);
+        }
+      });
+      
+      ws.on('close', () => {
+        console.log('WebSocket client disconnected');
+        connectedClients.delete(sessionId);
+      });
+    } else {
+      // No session found, close connection
+      console.log('No valid session found, closing WebSocket connection');
+      ws.close(1008, 'Authentication required');
+    }
+  });
+  
+  // Function to broadcast alerts to all authenticated clients
+  const broadcastAlert = (alert: any) => {
+    const message = JSON.stringify({
+      type: 'new_alert',
+      data: alert
+    });
+    
+    for (const [_, client] of connectedClients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+      }
+    }
+  };
+  // Apply security headers to all routes
+  app.use(securityHeaders);
+  
+  // Apply rate limiting to authentication endpoints
+  app.use(['/api/login', '/api/register'], rateLimiter(10, 60 * 1000)); // 10 requests per minute
+  
   // Auth routes - sets up /api/register, /api/login, /api/logout, /api/user
   setupAuth(app);
   
-  // Middleware to ensure user is authenticated
-  const ensureAuthenticated = (req: any, res: any, next: any) => {
-    if (req.isAuthenticated()) {
-      return next();
-    }
-    res.status(401).json({ message: "Unauthorized" });
-  };
-  
   // Middleware to create audit logs
-  const createAuditLog = (action: string, entityType: string) => {
-    return async (req: any, res: any, next: any) => {
+  const createAuditLog = (action: ActivityType, entityType: string) => {
+    return async (req: Request, res: Response, next: any) => {
       const originalJson = res.json;
       res.json = function(data: any) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           const entityId = data.id;
           try {
             storage.createAuditLog({
-              userId: req.user.id,
+              userId: req.user?.id,
               action,
               entityType,
               entityId,
@@ -55,7 +138,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   };
 
   // Dashboard Data
-  app.get("/api/dashboard", ensureAuthenticated, async (req, res) => {
+  app.get("/api/dashboard", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_DASHBOARD), async (req, res) => {
     try {
       const commodityPrices = await storage.getLatestCommodityPrices();
       const recentTransactions = await storage.getRecentTransactions(5);
@@ -73,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Warehouse Receipts
-  app.get("/api/warehouse-receipts", ensureAuthenticated, async (req, res) => {
+  app.get("/api/warehouse-receipts", isAuthenticated, apiAccessControl(ApiResource.WAREHOUSE_RECEIPTS), async (req, res) => {
     try {
       const borrowerId = parseInt(req.query.borrowerId as string);
       let receipts;
@@ -102,7 +185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get("/api/warehouse-receipts/:id", ensureAuthenticated, async (req, res) => {
+  app.get("/api/warehouse-receipts/:id", isAuthenticated, apiAccessControl(ApiResource.WAREHOUSE_RECEIPTS), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const receipt = await storage.getWarehouseReceipt(id);
@@ -118,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/warehouse-receipts", ensureAuthenticated, createAuditLog("CREATE", "warehouse_receipt"), async (req, res) => {
+  app.post("/api/warehouse-receipts", isAuthenticated, apiAccessControl(ApiResource.WAREHOUSE_RECEIPTS), createAuditLog("CREATE", "warehouse_receipt"), async (req, res) => {
     try {
       const validatedData = insertWarehouseReceiptSchema.parse(req.body);
       
@@ -139,7 +222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/warehouse-receipts/:id", ensureAuthenticated, createAuditLog("UPDATE", "warehouse_receipt"), async (req, res) => {
+  app.patch("/api/warehouse-receipts/:id", isAuthenticated, apiAccessControl(ApiResource.WAREHOUSE_RECEIPTS), createAuditLog("UPDATE", "warehouse_receipt"), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       
@@ -156,7 +239,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Commodity Prices
-  app.get("/api/commodity-prices", ensureAuthenticated, async (req, res) => {
+  app.get("/api/commodity-prices", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_PRICING), async (req, res) => {
     try {
       const prices = await storage.getLatestCommodityPrices();
       res.json(prices);
@@ -166,7 +249,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/commodity-prices", ensureAuthenticated, createAuditLog("CREATE", "commodity_price"), async (req, res) => {
+  app.post("/api/commodity-prices", isAuthenticated, hasPermissionMiddleware(Permission.UPDATE_PRICING), createAuditLog("CREATE", "commodity_price"), async (req, res) => {
     try {
       const validatedData = insertCommodityPriceSchema.parse(req.body);
       const newPrice = await storage.createCommodityPrice(validatedData);
@@ -181,7 +264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Credit Lines
-  app.get("/api/credit-lines", ensureAuthenticated, async (req, res) => {
+  app.get("/api/credit-lines", isAuthenticated, apiAccessControl(ApiResource.CREDIT_LINES), async (req, res) => {
     try {
       const borrowerId = parseInt(req.query.borrowerId as string);
       let creditLines;
@@ -852,8 +935,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to update alert" });
     }
   });
-
-  const httpServer = createServer(app);
 
   return httpServer;
 }

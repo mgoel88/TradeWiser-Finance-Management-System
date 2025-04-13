@@ -7,6 +7,30 @@ import connectPg from "connect-pg-simple";
 
 const PostgresSessionStore = connectPg(expressSession);
 
+// User session type for session management
+export interface UserSession {
+  id: number;
+  userId: number;
+  sessionToken: string;
+  ipAddress: string;
+  userAgent: string;
+  createdAt: Date;
+  expiresAt: Date;
+  lastActivityAt: Date;
+  revokedAt?: Date;
+  revokedReason?: string;
+}
+
+// Session create params
+export interface CreateUserSessionParams {
+  userId: number;
+  sessionToken: string;
+  ipAddress: string;
+  userAgent: string;
+  expiresAt: Date;
+  lastActivityAt: Date;
+}
+
 // modify the interface with any CRUD methods
 // you might need
 
@@ -14,11 +38,19 @@ export interface IStorage {
   // Session Store
   sessionStore: expressSession.Store;
   
+  // User Session Management
+  createUserSession(session: CreateUserSessionParams): Promise<UserSession>;
+  getUserSession(sessionToken: string): Promise<UserSession | undefined>;
+  updateUserSessionActivity(id: number, lastActivityAt: Date): Promise<UserSession | undefined>;
+  invalidateUserSession(sessionId: string, reason: string): Promise<void>;
+  invalidateAllUserSessions(userId: number, reason: string): Promise<void>;
+  
   // User Management
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<User>): Promise<User | undefined>;
+  getUsersByRole(role: string): Promise<User[]>;
   
   // Borrower Management
   getBorrower(id: number): Promise<Borrower | undefined>;
@@ -112,6 +144,83 @@ export class DatabaseStorage implements IStorage {
       pool, 
       createTableIfMissing: true 
     });
+  }
+
+  // User Session Management
+  async createUserSession(session: CreateUserSessionParams): Promise<UserSession> {
+    // Create a new user session record in the database
+    const query = `
+      INSERT INTO user_sessions (
+        user_id, session_token, ip_address, user_agent, 
+        expires_at, last_activity_at
+      ) 
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING *
+    `;
+    
+    const values = [
+      session.userId,
+      session.sessionToken,
+      session.ipAddress,
+      session.userAgent,
+      session.expiresAt,
+      session.lastActivityAt
+    ];
+    
+    const result = await pool.query(query, values);
+    return result.rows[0];
+  }
+
+  async getUserSession(sessionToken: string): Promise<UserSession | undefined> {
+    // Get a user session by token
+    const query = `
+      SELECT * FROM user_sessions
+      WHERE session_token = $1 AND (revoked_at IS NULL OR revoked_at > NOW())
+      AND expires_at > NOW()
+    `;
+    
+    const result = await pool.query(query, [sessionToken]);
+    return result.rows[0];
+  }
+
+  async updateUserSessionActivity(id: number, lastActivityAt: Date): Promise<UserSession | undefined> {
+    // Update last activity timestamp
+    const query = `
+      UPDATE user_sessions
+      SET last_activity_at = $2
+      WHERE id = $1
+      RETURNING *
+    `;
+    
+    const result = await pool.query(query, [id, lastActivityAt]);
+    return result.rows[0];
+  }
+
+  async invalidateUserSession(sessionId: string, reason: string): Promise<void> {
+    // Mark a session as revoked
+    const query = `
+      UPDATE user_sessions
+      SET revoked_at = NOW(), revoked_reason = $2
+      WHERE session_token = $1
+    `;
+    
+    await pool.query(query, [sessionId, reason]);
+  }
+
+  async invalidateAllUserSessions(userId: number, reason: string): Promise<void> {
+    // Mark all sessions for a user as revoked
+    const query = `
+      UPDATE user_sessions
+      SET revoked_at = NOW(), revoked_reason = $2
+      WHERE user_id = $1 AND revoked_at IS NULL
+    `;
+    
+    await pool.query(query, [userId, reason]);
+  }
+  
+  // Get all users by role
+  async getUsersByRole(role: string): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.role, role));
   }
 
   // User Management
