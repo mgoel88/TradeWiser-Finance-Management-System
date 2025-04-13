@@ -63,8 +63,8 @@ const MainLayout = ({ children, title }: MainLayoutProps) => {
           <button className="ml-2">
             <span className="material-icons">notifications</span>
           </button>
-          <button className="ml-2">
-            <span className="material-icons">person</span>
+          <button className="ml-2 flex items-center" onClick={handleLogout}>
+            <span className="material-icons">logout</span>
           </button>
         </div>
       </div>
@@ -123,6 +123,14 @@ const MainLayout = ({ children, title }: MainLayoutProps) => {
             
             <button className="p-2 text-neutral-500 hover:bg-neutral-100 rounded-full">
               <HelpCircle className="h-5 w-5" />
+            </button>
+            
+            <button 
+              onClick={handleLogout}
+              className="p-2 text-neutral-500 hover:bg-neutral-100 rounded-full flex items-center"
+            >
+              <span className="material-icons mr-1">logout</span>
+              <span>Logout</span>
             </button>
           </div>
         </div>

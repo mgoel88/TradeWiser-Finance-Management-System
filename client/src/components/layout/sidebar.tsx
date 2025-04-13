@@ -53,11 +53,14 @@ const Sidebar = ({
   const NavLink = ({ name, icon, path }: { name: string, icon: string, path: string }) => {
     const active = isActive(path);
     return (
-      <Link href={path} onClick={onNavigate}>
-        <a className={`flex items-center px-4 py-2 text-primary-100 ${active ? 'bg-primary-700' : 'hover:bg-primary-700'}`}>
+      <Link href={path}>
+        <div 
+          onClick={onNavigate} 
+          className={`flex items-center px-4 py-2 text-primary-100 ${active ? 'bg-primary-700' : 'hover:bg-primary-700'} cursor-pointer`}
+        >
           <span className="material-icons mr-3 text-primary-300">{icon}</span>
           {name}
-        </a>
+        </div>
       </Link>
     );
   };
