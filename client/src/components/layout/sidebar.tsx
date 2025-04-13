@@ -44,6 +44,11 @@ const Sidebar = ({
     { name: 'Repayments', icon: 'receipt_long', path: '/repayments', minRoleLevel: 2 },
   ].filter(item => roleLevel >= item.minRoleLevel);
 
+  const financeNavItems = [
+    { name: 'Lending Partners', icon: 'handshake', path: '/lending-partners', minRoleLevel: 4 },
+    { name: 'Co-Lending Arrangements', icon: 'groups', path: '/co-lending-arrangements', minRoleLevel: 4 },
+  ].filter(item => roleLevel >= item.minRoleLevel);
+
   const complianceNavItems = [
     { name: 'Reports', icon: 'summarize', path: '/reports', minRoleLevel: 3 },
     { name: 'Audit Logs', icon: 'fact_check', path: '/audit-logs', minRoleLevel: 4 },
@@ -93,6 +98,15 @@ const Sidebar = ({
           <>
             <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Operations</div>
             {operationsNavItems.map((item) => (
+              <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+            ))}
+          </>
+        )}
+        
+        {financeNavItems.length > 0 && (
+          <>
+            <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Finance</div>
+            {financeNavItems.map((item) => (
               <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
             ))}
           </>

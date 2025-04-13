@@ -16,6 +16,8 @@ import Repayments from "@/pages/repayments";
 import Reports from "@/pages/reports";
 import AuditLogs from "@/pages/audit-logs";
 import Settings from "@/pages/settings";
+import LendingPartners from "@/pages/lending-partners";
+import CoLendingArrangements from "@/pages/co-lending-arrangements";
 import { ProtectedRoute } from "./lib/protected-route";
 import { AuthProvider } from "./hooks/use-auth";
 
@@ -60,6 +62,12 @@ function Router() {
       
       {/* Only admin can access settings */}
       <ProtectedRoute path="/settings" component={Settings} requiredRole="admin" />
+      
+      {/* Only admin can manage lending partners */}
+      <ProtectedRoute path="/lending-partners" component={LendingPartners} requiredRole="admin" />
+      
+      {/* Only admin and treasury can manage co-lending arrangements */}
+      <ProtectedRoute path="/co-lending-arrangements" component={CoLendingArrangements} requiredRole="admin" />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
