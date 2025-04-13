@@ -1,7 +1,8 @@
-import { pgTable, text, serial, integer, boolean, timestamp, decimal, json, foreignKey, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, decimal, jsonb, json, foreignKey, uniqueIndex, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
+import { UserRole, Permission } from "./identity";
 
 // =============================================
 // TABLE DEFINITIONS - All table definitions first
@@ -15,8 +16,36 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   email: text("email").notNull(),
   phone: text("phone"),
-  role: text("role").notNull().default("borrower"), // borrower, loan_officer, underwriter, admin
+  role: text("role").notNull().default("borrower"), // Matches UserRole enum
+  status: text("status").notNull().default("active"), // active, inactive, locked, pending
+  department: text("department"),
+  employeeId: text("employee_id"),
+  lastLogin: timestamp("last_login"),
+  passwordResetRequired: boolean("password_reset_required").default(false),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  twoFactorSecret: text("two_factor_secret"),
+  failedLoginAttempts: integer("failed_login_attempts").default(0),
+  lockoutUntil: timestamp("lockout_until"),
+  passwordExpiryDate: timestamp("password_expiry_date"),
+  passwordHistory: jsonb("password_history").default([]),
+  customPermissions: jsonb("custom_permissions"), // Additional permissions beyond role
+  customAttributes: jsonb("custom_attributes"), // For extensibility
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at")
+});
+
+// User Session Tracking
+export const userSessions = pgTable("user_sessions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  sessionToken: text("session_token").notNull().unique(),
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+  lastActivityAt: timestamp("last_activity_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
+  revokedReason: text("revoked_reason")
 });
 
 // Borrower Profile
