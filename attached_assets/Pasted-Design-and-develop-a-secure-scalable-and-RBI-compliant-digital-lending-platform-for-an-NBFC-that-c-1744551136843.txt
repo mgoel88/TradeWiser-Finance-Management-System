@@ -1,0 +1,191 @@
+Design and develop a secure, scalable, and RBI-compliant digital lending platform for an NBFC that currently operates offline. The platform will digitize the entire lending lifecycle for warehouse receipt financing running like an OD (overdraft) account, using real-time mark-to-market pricing, collateral liening, and repayment workflows. The app must support co-lending and bank/NBFC integrations to syndicate credit and offer embedded lending options.
+
+The system should leverage modern fintech infrastructure, integrate with pricing engines, and follow the latest RBI guidelines on digital lending, data governance, FLDG (First Loss Default Guarantee), and API security.
+
+🧱 Core Functional Requirements:
+1. Full Lending Stack (LOS + LMS):
+Digital Loan Origination System (LOS) with onboarding, application, underwriting.
+
+Loan Management System (LMS) supporting:
+
+OD-style credit line
+
+Mark-to-market valuation
+
+Partial disbursements and repayments
+
+Interest calculation (daily/monthly)
+
+Fee & penalty management
+
+Rule engine for margin call alerts, drawdown limits, and early warnings.
+
+2. Collateral & Pricing Integration:
+Real-time commodity price feeds via Pricing Engine APIs.
+
+Warehouse Receipt (WR) data integration (manual upload and WDRA/warehouse APIs).
+
+Collateral MTM updates with LTV enforcement (e.g., 70%-80% LTV).
+
+Automated lien marking and partial lien release workflows.
+
+3. Regulatory & RBI Digital Lending Compliance:
+Compliance with:
+
+RBI’s Digital Lending Guidelines (2022/2023).
+
+Account Aggregator Framework (Sahamati).
+
+FLDG limits for partner NBFCs.
+
+CKYC, AML, KFS, and Digital Consent rules.
+
+Borrower consent for data usage, APIs, and third-party sharing.
+
+Loan data stored on Indian servers (for data residency compliance).
+
+4. Multi-Lender & Bank/NBFC Integration:
+Co-lending APIs: disburse and manage loans jointly with other NBFCs/Banks.
+
+Syndication layer to invite banks to fund OD accounts.
+
+Compliance logic to allocate risk proportionally to lenders.
+
+Integration with:
+
+Banks/NBFCs via SAA/loan participation model.
+
+Open Credit Enablement Network (OCEN) (for embedded lending use cases).
+
+UPI/NEFT/IMPS rails for disbursement/repayment.
+
+5. Mark-to-Market Engine:
+Daily price pulls via pricing engine.
+
+Recalculate:
+
+MTM collateral value
+
+LTV
+
+Borrower exposure vs available limit
+
+Trigger:
+
+Freeze drawdowns below threshold
+
+Margin calls (SMS/email/app alerts)
+
+Lien adjustments and portfolio rebalancing
+
+6. Repayments, Interest, and Settlement Engine:
+Flexible repayment support:
+
+UPI, NEFT, IMPS
+
+Auto-debit (eNACH)
+
+Offset from sale proceeds (commodity liquidation)
+
+Interest:
+
+OD-style daily interest
+
+Bullet or EMI modes
+
+Real-time interest ledger
+
+Ledger Management:
+
+Loan ledger
+
+Collateral ledger
+
+Interest & fee ledger
+
+7. Borrower & Field Operations App:
+Web and mobile app for borrowers:
+
+Onboarding, document upload, WR view, drawdown/repayment.
+
+Field app for Relationship Officers:
+
+KYC capture, field reports, manual entries, photo/video uploads.
+
+Offline sync mode for rural areas.
+
+8. Risk, Monitoring & Credit Bureau Integration:
+Exposure monitoring:
+
+Warehouse-level, borrower-level, commodity-level.
+
+Credit Bureau APIs:
+
+CIBIL, CRIF, Experian pulls and reporting.
+
+Early warning indicators and automated watchlists.
+
+9. Portfolio, Lien & Warehouse Management:
+Maintain WR records with expiry dates, quality grades, warehouse locations.
+
+Lien flagging with warehouse partner APIs (or digitally signed letter).
+
+Partial releases via repayment-linked proportional de-liening.
+
+10. NBFC Operations & Audit Compliance:
+Audit logs, user access logs, lending decision trail.
+
+RBI-mandated reports: CRILC, NBS1/NBS2, ECL provisioning support.
+
+Dynamic provisioning engine using borrower credit grades and collateral volatility.
+
+🧩 Tech Stack (Suggested):
+Frontend: React + React Native (Web + Android App)
+
+Backend: Node.js (Express) or Django (Python)
+
+Database: PostgreSQL + Redis (for rate cache)
+
+APIs:
+
+WDRA / warehouse partners (WR data & lien)
+
+Pricing engine
+
+CKYC, PAN, GST, Aadhaar eKYC
+
+Credit Bureaus
+
+UPI/IMPS/NEFT (via Setu, RazorpayX, or Cashfree)
+
+Account Aggregator (Sahamati APIs)
+
+Banks/NBFCs (co-lending APIs)
+
+Security:
+
+AES encryption at rest
+
+JWT + OAuth 2.0 for users
+
+API key management and IP whitelisting
+
+👤 User Personas:
+Borrower: Farmer, FPO, Agri Trader.
+
+Loan Officer / RM: Field user.
+
+Underwriter: Approves limits, monitors risk.
+
+NBFC Admin/Compliance: Runs audits, RBI reporting, provisioning.
+
+📈 Outcomes Expected:
+100% digitized lending stack with co-lending readiness.
+
+Rapid onboarding and sanctioning in under 24 hours.
+
+Real-time collateral monitoring and risk mitigation.
+
+Audit-ready logs and reports for internal and RBI audits.
+
+Interoperability with banks, warehouses, credit bureaus, and pricing engines.
