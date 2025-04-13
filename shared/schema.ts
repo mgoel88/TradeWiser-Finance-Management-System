@@ -3,6 +3,10 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 
+// =============================================
+// TABLE DEFINITIONS - All table definitions first
+// =============================================
+
 // User and Authentication
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -14,11 +18,6 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("borrower"), // borrower, loan_officer, underwriter, admin
   createdAt: timestamp("created_at").defaultNow(),
 });
-
-export const userRelations = relations(users, ({ many }) => ({
-  loans: many(loans),
-  auditLogs: many(auditLogs),
-}));
 
 // Borrower Profile
 export const borrowers = pgTable("borrowers", {
@@ -33,14 +32,6 @@ export const borrowers = pgTable("borrowers", {
   creditScore: integer("credit_score"),
   approvalStatus: text("approval_status").notNull().default("pending"), // pending, approved, rejected
 });
-
-export const borrowerRelations = relations(borrowers, ({ one, many }) => ({
-  user: one(users, {
-    fields: [borrowers.userId],
-    references: [users.id],
-  }),
-  loans: many(loans),
-}));
 
 // Warehouse Receipts (Collateral)
 export const warehouseReceipts = pgTable("warehouse_receipts", {
@@ -62,14 +53,6 @@ export const warehouseReceipts = pgTable("warehouse_receipts", {
   createdAt: timestamp("created_at").defaultNow(),
   qualityParameters: json("quality_parameters"),
 });
-
-export const warehouseReceiptRelations = relations(warehouseReceipts, ({ one, many }) => ({
-  borrower: one(borrowers, {
-    fields: [warehouseReceipts.borrowerId],
-    references: [borrowers.id],
-  }),
-  collaterals: many(loanCollaterals),
-}));
 
 // Commodity Prices
 export const commodityPrices = pgTable("commodity_prices", {
@@ -98,14 +81,6 @@ export const creditLines = pgTable("credit_lines", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const creditLineRelations = relations(creditLines, ({ one, many }) => ({
-  borrower: one(borrowers, {
-    fields: [creditLines.borrowerId],
-    references: [borrowers.id],
-  }),
-  loans: many(loans),
-}));
-
 // Loans
 export const loans = pgTable("loans", {
   id: serial("id").primaryKey(),
@@ -126,23 +101,6 @@ export const loans = pgTable("loans", {
   updatedAt: timestamp("updated_at"),
 });
 
-export const loanRelations = relations(loans, ({ one, many }) => ({
-  borrower: one(borrowers, {
-    fields: [loans.borrowerId],
-    references: [borrowers.id],
-  }),
-  creditLine: one(creditLines, {
-    fields: [loans.creditLineId],
-    references: [creditLines.id],
-  }),
-  createdByUser: one(users, {
-    fields: [loans.createdBy],
-    references: [users.id],
-  }),
-  transactions: many(transactions),
-  collaterals: many(loanCollaterals),
-}));
-
 // Loan Collaterals (Many-to-Many)
 export const loanCollaterals = pgTable("loan_collaterals", {
   id: serial("id").primaryKey(),
@@ -154,17 +112,6 @@ export const loanCollaterals = pgTable("loan_collaterals", {
   status: text("status").notNull().default("active"), // active, released
   createdAt: timestamp("created_at").defaultNow(),
 });
-
-export const loanCollateralRelations = relations(loanCollaterals, ({ one }) => ({
-  loan: one(loans, {
-    fields: [loanCollaterals.loanId],
-    references: [loans.id],
-  }),
-  warehouseReceipt: one(warehouseReceipts, {
-    fields: [loanCollaterals.warehouseReceiptId],
-    references: [warehouseReceipts.id],
-  }),
-}));
 
 // Transactions (Disbursements and Repayments)
 export const transactions = pgTable("transactions", {
@@ -181,17 +128,6 @@ export const transactions = pgTable("transactions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const transactionRelations = relations(transactions, ({ one }) => ({
-  loan: one(loans, {
-    fields: [transactions.loanId],
-    references: [loans.id],
-  }),
-  createdByUser: one(users, {
-    fields: [transactions.createdBy],
-    references: [users.id],
-  }),
-}));
-
 // Interest Calculations
 export const interestCalculations = pgTable("interest_calculations", {
   id: serial("id").primaryKey(),
@@ -205,13 +141,6 @@ export const interestCalculations = pgTable("interest_calculations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const interestCalculationRelations = relations(interestCalculations, ({ one }) => ({
-  loan: one(loans, {
-    fields: [interestCalculations.loanId],
-    references: [loans.id],
-  }),
-}));
-
 // Audit Logs
 export const auditLogs = pgTable("audit_logs", {
   id: serial("id").primaryKey(),
@@ -223,13 +152,6 @@ export const auditLogs = pgTable("audit_logs", {
   ipAddress: text("ip_address"),
   timestamp: timestamp("timestamp").defaultNow(),
 });
-
-export const auditLogRelations = relations(auditLogs, ({ one }) => ({
-  user: one(users, {
-    fields: [auditLogs.userId],
-    references: [users.id],
-  }),
-}));
 
 // Alerts and Notifications
 export const alerts = pgTable("alerts", {
@@ -244,6 +166,174 @@ export const alerts = pgTable("alerts", {
   acknowledgedAt: timestamp("acknowledged_at"),
   acknowledgedBy: integer("acknowledged_by").references(() => users.id),
 });
+
+// Co-Lending Partners
+export const lendingPartners = pgTable("lending_partners", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  partnerType: text("partner_type").notNull(), // bank, nbfc, fintech
+  code: text("code").notNull().unique(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone"),
+  apiKey: text("api_key"),
+  apiEndpoint: text("api_endpoint"),
+  agreementDate: timestamp("agreement_date"),
+  status: text("status").notNull().default("active"), // active, inactive, suspended
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Co-Lending Arrangements
+export const coLendingArrangements = pgTable("co_lending_arrangements", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => lendingPartners.id),
+  arrangementType: text("arrangement_type").notNull(), // 80-20, direct_assignment, risksharing, custom
+  ourSharePercentage: decimal("our_share_percentage", { precision: 5, scale: 2 }).notNull(),
+  partnerSharePercentage: decimal("partner_share_percentage", { precision: 5, scale: 2 }).notNull(),
+  interestRateSpread: decimal("interest_rate_spread", { precision: 5, scale: 2 }).notNull().default("0"),
+  feeDistribution: json("fee_distribution"), // JSON object specifying fee sharing
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"),
+  maxExposure: decimal("max_exposure", { precision: 12, scale: 2 }),
+  remainingExposure: decimal("remaining_exposure", { precision: 12, scale: 2 }),
+  status: text("status").notNull().default("active"), // draft, active, suspended, expired
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+// Co-Lending Participations
+export const coLendingParticipations = pgTable("co_lending_participations", {
+  id: serial("id").primaryKey(),
+  loanId: integer("loan_id").notNull().references(() => loans.id),
+  arrangementId: integer("arrangement_id").notNull().references(() => coLendingArrangements.id),
+  ourAmount: decimal("our_amount", { precision: 10, scale: 2 }).notNull(),
+  partnerAmount: decimal("partner_amount", { precision: 10, scale: 2 }).notNull(),
+  ourSharePercentage: decimal("our_share_percentage", { precision: 5, scale: 2 }).notNull(),
+  partnerEscrowAccount: text("partner_escrow_account"),
+  disbursementStatus: text("disbursement_status").notNull().default("pending"), // pending, partial, complete
+  partnerDisbursementId: text("partner_disbursement_id"),
+  partnerDisbursementDate: timestamp("partner_disbursement_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+// =============================================
+// RELATIONSHIPS - All relationships after tables
+// =============================================
+
+export const userRelations = relations(users, ({ many }) => ({
+  loans: many(loans),
+  auditLogs: many(auditLogs),
+}));
+
+export const borrowerRelations = relations(borrowers, ({ one, many }) => ({
+  user: one(users, {
+    fields: [borrowers.userId],
+    references: [users.id],
+  }),
+  loans: many(loans),
+}));
+
+export const warehouseReceiptRelations = relations(warehouseReceipts, ({ one, many }) => ({
+  borrower: one(borrowers, {
+    fields: [warehouseReceipts.borrowerId],
+    references: [borrowers.id],
+  }),
+  collaterals: many(loanCollaterals),
+}));
+
+export const creditLineRelations = relations(creditLines, ({ one, many }) => ({
+  borrower: one(borrowers, {
+    fields: [creditLines.borrowerId],
+    references: [borrowers.id],
+  }),
+  loans: many(loans),
+}));
+
+export const loanRelations = relations(loans, ({ one, many }) => ({
+  borrower: one(borrowers, {
+    fields: [loans.borrowerId],
+    references: [borrowers.id],
+  }),
+  creditLine: one(creditLines, {
+    fields: [loans.creditLineId],
+    references: [creditLines.id],
+  }),
+  createdByUser: one(users, {
+    fields: [loans.createdBy],
+    references: [users.id],
+  }),
+  transactions: many(transactions),
+  collaterals: many(loanCollaterals),
+  coLendingParticipations: many(coLendingParticipations),
+}));
+
+export const loanCollateralRelations = relations(loanCollaterals, ({ one }) => ({
+  loan: one(loans, {
+    fields: [loanCollaterals.loanId],
+    references: [loans.id],
+  }),
+  warehouseReceipt: one(warehouseReceipts, {
+    fields: [loanCollaterals.warehouseReceiptId],
+    references: [warehouseReceipts.id],
+  }),
+}));
+
+export const transactionRelations = relations(transactions, ({ one }) => ({
+  loan: one(loans, {
+    fields: [transactions.loanId],
+    references: [loans.id],
+  }),
+  createdByUser: one(users, {
+    fields: [transactions.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const interestCalculationRelations = relations(interestCalculations, ({ one }) => ({
+  loan: one(loans, {
+    fields: [interestCalculations.loanId],
+    references: [loans.id],
+  }),
+}));
+
+export const auditLogRelations = relations(auditLogs, ({ one }) => ({
+  user: one(users, {
+    fields: [auditLogs.userId],
+    references: [users.id],
+  }),
+}));
+
+export const lendingPartnerRelations = relations(lendingPartners, ({ many }) => ({
+  coLendingArrangements: many(coLendingArrangements),
+}));
+
+export const coLendingArrangementRelations = relations(coLendingArrangements, ({ one, many }) => ({
+  partner: one(lendingPartners, {
+    fields: [coLendingArrangements.partnerId],
+    references: [lendingPartners.id],
+  }),
+  createdByUser: one(users, {
+    fields: [coLendingArrangements.createdBy],
+    references: [users.id],
+  }),
+  coLendingParticipations: many(coLendingParticipations),
+}));
+
+export const coLendingParticipationRelations = relations(coLendingParticipations, ({ one }) => ({
+  loan: one(loans, {
+    fields: [coLendingParticipations.loanId],
+    references: [loans.id],
+  }),
+  arrangement: one(coLendingArrangements, {
+    fields: [coLendingParticipations.arrangementId],
+    references: [coLendingArrangements.id],
+  }),
+}));
+
+// =============================================
+// INSERT SCHEMAS
+// =============================================
 
 // Create Insert Schemas
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -305,6 +395,28 @@ export const insertAlertSchema = createInsertSchema(alerts).omit({
   acknowledgedAt: true,
 });
 
+// Create Insert Schemas for Co-Lending
+export const insertLendingPartnerSchema = createInsertSchema(lendingPartners).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertCoLendingArrangementSchema = createInsertSchema(coLendingArrangements).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCoLendingParticipationSchema = createInsertSchema(coLendingParticipations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// =============================================
+// TYPE DEFINITIONS
+// =============================================
+
 // Type Definitions
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -338,3 +450,12 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 
 export type InsertAlert = z.infer<typeof insertAlertSchema>;
 export type Alert = typeof alerts.$inferSelect;
+
+export type InsertLendingPartner = z.infer<typeof insertLendingPartnerSchema>;
+export type LendingPartner = typeof lendingPartners.$inferSelect;
+
+export type InsertCoLendingArrangement = z.infer<typeof insertCoLendingArrangementSchema>;
+export type CoLendingArrangement = typeof coLendingArrangements.$inferSelect;
+
+export type InsertCoLendingParticipation = z.infer<typeof insertCoLendingParticipationSchema>;
+export type CoLendingParticipation = typeof coLendingParticipations.$inferSelect;
