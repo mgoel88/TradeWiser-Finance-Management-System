@@ -504,7 +504,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Validate with insertLendingPartnerSchema
-      const validatedData = req.body; // Should validate with schema
+      const validatedData = insertLendingPartnerSchema.parse(req.body);
       
       // Create new lending partner
       const partner = await storage.createLendingPartner(validatedData);
@@ -588,11 +588,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdBy: req.user.id,
       };
       
-      // Validate data - should use schema
-      // const validatedData = insertCoLendingArrangementSchema.parse(arrangementData);
+      // Validate data with schema
+      const validatedData = insertCoLendingArrangementSchema.parse(arrangementData);
       
       // Create arrangement
-      const arrangement = await storage.createCoLendingArrangement(arrangementData);
+      const arrangement = await storage.createCoLendingArrangement(validatedData);
       res.status(201).json(arrangement);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -686,9 +686,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied" });
       }
       
-      // Validate data - should use schema
-      // const participationData = insertCoLendingParticipationSchema.parse(req.body);
-      const participationData = req.body;
+      // Validate data with schema
+      const participationData = insertCoLendingParticipationSchema.parse(req.body);
       
       // Get the loan to verify it exists and check its status
       const loan = await storage.getLoan(participationData.loanId);

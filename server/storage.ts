@@ -480,7 +480,7 @@ export class DatabaseStorage implements IStorage {
   async createLendingPartner(partner: Partial<LendingPartner>): Promise<LendingPartner> {
     const [newPartner] = await db
       .insert(lendingPartners)
-      .values(partner)
+      .values(partner as any)
       .returning();
     return newPartner;
   }
@@ -514,7 +514,7 @@ export class DatabaseStorage implements IStorage {
   async createCoLendingArrangement(arrangement: Partial<CoLendingArrangement>): Promise<CoLendingArrangement> {
     const [newArrangement] = await db
       .insert(coLendingArrangements)
-      .values(arrangement)
+      .values(arrangement as any)
       .returning();
     return newArrangement;
   }
@@ -554,7 +554,7 @@ export class DatabaseStorage implements IStorage {
   async createCoLendingParticipation(participation: Partial<CoLendingParticipation>): Promise<CoLendingParticipation> {
     const [newParticipation] = await db
       .insert(coLendingParticipations)
-      .values(participation)
+      .values(participation as any)
       .returning();
     return newParticipation;
   }
