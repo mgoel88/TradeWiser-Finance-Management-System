@@ -20,27 +20,35 @@ const Sidebar = ({
   onNavigate 
 }: SidebarProps) => {
   
-  // Navigation items with icon names and paths
+  // Role-based access control for navigation
+  const roleLevel = {
+    admin: 4,
+    underwriter: 3,
+    loan_officer: 2,
+    borrower: 1,
+  }[userRole as string] || 0;
+  
+  // Navigation items with icon names and paths and required role level
   const mainNavItems = [
-    { name: 'Dashboard', icon: 'dashboard', path: '/' },
-    { name: 'Loan Origination', icon: 'account_balance_wallet', path: '/loan-origination' },
-    { name: 'Loan Management', icon: 'description', path: '/loan-management' },
-    { name: 'Collateral Management', icon: 'inventory_2', path: '/collateral-management' },
-    { name: 'Pricing & MTM', icon: 'price_change', path: '/pricing' },
-  ];
+    { name: 'Dashboard', icon: 'dashboard', path: '/', minRoleLevel: 1 },
+    { name: 'Loan Origination', icon: 'account_balance_wallet', path: '/loan-origination', minRoleLevel: 2 },
+    { name: 'Loan Management', icon: 'description', path: '/loan-management', minRoleLevel: 2 },
+    { name: 'Collateral Management', icon: 'inventory_2', path: '/collateral-management', minRoleLevel: 3 },
+    { name: 'Pricing & MTM', icon: 'price_change', path: '/pricing', minRoleLevel: 3 },
+  ].filter(item => roleLevel >= item.minRoleLevel);
 
   const operationsNavItems = [
-    { name: 'Borrowers', icon: 'people', path: '/borrowers' },
-    { name: 'Warehouse Receipts', icon: 'warehouse', path: '/warehouse-receipts' },
-    { name: 'Disbursements', icon: 'payments', path: '/disbursements' },
-    { name: 'Repayments', icon: 'receipt_long', path: '/repayments' },
-  ];
+    { name: 'Borrowers', icon: 'people', path: '/borrowers', minRoleLevel: 2 },
+    { name: 'Warehouse Receipts', icon: 'warehouse', path: '/warehouse-receipts', minRoleLevel: 3 },
+    { name: 'Disbursements', icon: 'payments', path: '/disbursements', minRoleLevel: 2 },
+    { name: 'Repayments', icon: 'receipt_long', path: '/repayments', minRoleLevel: 2 },
+  ].filter(item => roleLevel >= item.minRoleLevel);
 
   const complianceNavItems = [
-    { name: 'Reports', icon: 'summarize', path: '/reports' },
-    { name: 'Audit Logs', icon: 'fact_check', path: '/audit-logs' },
-    { name: 'Settings', icon: 'settings', path: '/settings' },
-  ];
+    { name: 'Reports', icon: 'summarize', path: '/reports', minRoleLevel: 3 },
+    { name: 'Audit Logs', icon: 'fact_check', path: '/audit-logs', minRoleLevel: 4 },
+    { name: 'Settings', icon: 'settings', path: '/settings', minRoleLevel: 4 },
+  ].filter(item => roleLevel >= item.minRoleLevel);
 
   // Check if path is active
   const isActive = (path: string) => {
@@ -81,15 +89,23 @@ const Sidebar = ({
           <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
         ))}
         
-        <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Operations</div>
-        {operationsNavItems.map((item) => (
-          <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
-        ))}
+        {operationsNavItems.length > 0 && (
+          <>
+            <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Operations</div>
+            {operationsNavItems.map((item) => (
+              <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+            ))}
+          </>
+        )}
         
-        <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Compliance</div>
-        {complianceNavItems.map((item) => (
-          <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
-        ))}
+        {complianceNavItems.length > 0 && (
+          <>
+            <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Compliance</div>
+            {complianceNavItems.map((item) => (
+              <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+            ))}
+          </>
+        )}
       </nav>
       
       <div className="p-4 border-t border-primary-700">
