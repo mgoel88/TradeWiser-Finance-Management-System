@@ -94,7 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiRequest("POST", "/api/logout");
     },
     onSuccess: () => {
+      // Clear all cached data to ensure fresh state for next login
+      queryClient.clear();
+      
+      // Explicitly set user to null for immediate UI updates
       queryClient.setQueryData(["/api/user"], null);
+      
+      // Redirect to auth page
+      window.location.href = '/auth';
+      
       toast({
         title: "Logged out",
         description: "You have been logged out successfully.",
@@ -106,6 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         description: error.message,
         variant: "destructive",
       });
+      
+      // Force logout even on error by clearing the cache
+      queryClient.clear();
+      queryClient.setQueryData(["/api/user"], null);
+      window.location.href = '/auth';
     },
   });
 

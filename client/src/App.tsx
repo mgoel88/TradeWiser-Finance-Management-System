@@ -25,19 +25,41 @@ function Router() {
       {/* Public routes */}
       <Route path="/auth" component={AuthPage} />
       
-      {/* Protected routes */}
+      {/* Protected routes with role-based access */}
       <ProtectedRoute path="/" component={Dashboard} />
-      <ProtectedRoute path="/loan-origination" component={LoanOrigination} />
-      <ProtectedRoute path="/loan-management" component={LoanManagement} />
-      <ProtectedRoute path="/collateral-management" component={CollateralManagement} />
-      <ProtectedRoute path="/pricing" component={Pricing} />
-      <ProtectedRoute path="/borrowers" component={Borrowers} />
-      <ProtectedRoute path="/warehouse-receipts" component={WarehouseReceipts} />
-      <ProtectedRoute path="/disbursements" component={Disbursements} />
-      <ProtectedRoute path="/repayments" component={Repayments} />
-      <ProtectedRoute path="/reports" component={Reports} />
-      <ProtectedRoute path="/audit-logs" component={AuditLogs} />
-      <ProtectedRoute path="/settings" component={Settings} />
+      
+      {/* Loan officer+ can access loan origination */}
+      <ProtectedRoute path="/loan-origination" component={LoanOrigination} requiredRole="loan_officer" />
+      
+      {/* Loan officer+ can access loan management */}
+      <ProtectedRoute path="/loan-management" component={LoanManagement} requiredRole="loan_officer" />
+      
+      {/* Underwriter+ can access collateral management */}
+      <ProtectedRoute path="/collateral-management" component={CollateralManagement} requiredRole="underwriter" />
+      
+      {/* Underwriter+ can access pricing */}
+      <ProtectedRoute path="/pricing" component={Pricing} requiredRole="underwriter" />
+      
+      {/* Loan officer+ can see borrowers */}
+      <ProtectedRoute path="/borrowers" component={Borrowers} requiredRole="loan_officer" />
+      
+      {/* Underwriter+ can see warehouse receipts */}
+      <ProtectedRoute path="/warehouse-receipts" component={WarehouseReceipts} requiredRole="underwriter" />
+      
+      {/* Loan officer+ can handle disbursements */}
+      <ProtectedRoute path="/disbursements" component={Disbursements} requiredRole="loan_officer" />
+      
+      {/* Loan officer+ can handle repayments */}
+      <ProtectedRoute path="/repayments" component={Repayments} requiredRole="loan_officer" />
+      
+      {/* Admin and underwriter can access reports */}
+      <ProtectedRoute path="/reports" component={Reports} requiredRole="underwriter" />
+      
+      {/* Only admin can access audit logs */}
+      <ProtectedRoute path="/audit-logs" component={AuditLogs} requiredRole="admin" />
+      
+      {/* Only admin can access settings */}
+      <ProtectedRoute path="/settings" component={Settings} requiredRole="admin" />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
