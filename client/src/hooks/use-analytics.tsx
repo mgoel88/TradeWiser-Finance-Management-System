@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { queryClient, apiRequest } from '@/lib/queryClient';
-import { useToast } from '@/hooks/use-toast';
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 // Types for analytics data
 export interface PricePrediction {
@@ -51,86 +51,131 @@ export interface PortfolioRisk {
  */
 export function useAnalytics() {
   const { toast } = useToast();
+  
+  // Default risk preferences
   const [riskPreferences, setRiskPreferences] = useState<RiskPreference>({
     ltvLow: 70,
     ltvMedium: 80,
     ltvHigh: 85,
     volatilityThreshold: 5,
-    marginFrequency: "weekly"
+    marginFrequency: 'weekly'
   });
 
-  // Get all commodities data
-  const {
+  // Fetch all commodities
+  const { 
     data: commodities = [],
     isLoading: isLoadingCommodities,
-    error: commoditiesError,
+    error: commoditiesError 
   } = useQuery<CommodityData[]>({
     queryKey: ['/api/analytics/commodities'],
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to load commodities",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   });
 
-  // Get a specific commodity by ID
+  // Function to get data for a specific commodity
   const getCommodity = (id: string) => {
     return useQuery<CommodityData>({
       queryKey: ['/api/analytics/commodities', id],
       enabled: !!id,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      onError: (error: Error) => {
+        toast({
+          title: "Failed to load commodity data",
+          description: error.message,
+          variant: "destructive"
+        });
+      }
     });
   };
 
-  // Mutation to refresh price prediction for a commodity
-  const refreshPredictionMutation = useMutation({
+  // Mutation to refresh prediction for a commodity
+  const { mutate: refreshPrediction, isPending: isRefreshingPrediction } = useMutation({
     mutationFn: async (commodityId: string) => {
-      const res = await apiRequest('POST', `/api/analytics/commodities/${commodityId}/refresh-prediction`);
-      return await res.json();
-    },
-    onSuccess: (data, variables) => {
-      // Update the cache with the new prediction data
-      queryClient.setQueryData(['/api/analytics/commodities', variables], data);
-      
-      // Also update the commodities list to reflect the changes
-      queryClient.setQueryData<CommodityData[]>(['/api/analytics/commodities'], 
-        (oldData) => {
-          if (!oldData) return [data];
-          return oldData.map(commodity => 
-            commodity.id === variables ? data : commodity
-          );
+      const response = await fetch(`/api/analytics/commodities/${commodityId}/refresh-prediction`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
         }
-      );
-
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to refresh prediction');
+      }
+      
+      return await response.json();
+    },
+    onSuccess: (data, commodityId) => {
+      // Invalidate the commodity query to refetch with the new prediction
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/commodities', commodityId] });
+      
       toast({
         title: "Prediction Refreshed",
-        description: `Updated price forecast for ${data.name}`,
+        description: "The price prediction has been updated with the latest ML model.",
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Refresh Failed",
-        description: `Unable to refresh prediction: ${error.message}`,
-        variant: "destructive",
+        title: "Prediction Refresh Failed",
+        description: error.message,
+        variant: "destructive"
       });
-    },
+    }
   });
 
   // Mutation to calculate portfolio risk
-  const calculateRiskMutation = useMutation({
+  const { mutate: calculateRisk, isPending: isCalculatingRisk } = useMutation({
     mutationFn: async ({ commodities, quantities }: { commodities: string[], quantities: number[] }) => {
-      const res = await apiRequest('POST', '/api/analytics/portfolio-risk', { commodities, quantities });
-      return await res.json() as PortfolioRisk;
+      const response = await fetch('/api/analytics/portfolio-risk', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ commodities, quantities })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to calculate portfolio risk');
+      }
+      
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Risk Analysis Complete",
+        description: "The portfolio risk analysis has been updated.",
+      });
+      
+      return data;
     },
     onError: (error: Error) => {
       toast({
-        title: "Risk Calculation Failed",
-        description: `Unable to calculate portfolio risk: ${error.message}`,
-        variant: "destructive",
+        title: "Risk Analysis Failed",
+        description: error.message,
+        variant: "destructive"
       });
-    },
+    }
   });
 
-  // Update risk preferences
+  // Function to update risk preferences
   const updateRiskPreference = (key: keyof RiskPreference, value: any) => {
     setRiskPreferences(prev => ({
       ...prev,
       [key]: value
     }));
+    
+    // Optional: Add debounced saving to server if needed
+    toast({
+      title: "Preference Updated",
+      description: `${key} preference has been updated to ${value}.`
+    });
   };
 
   return {
@@ -138,17 +183,18 @@ export function useAnalytics() {
     commodities,
     riskPreferences,
     
-    // Status
+    // Loading states
     isLoadingCommodities,
+    isRefreshingPrediction,
+    isCalculatingRisk,
+    
+    // Errors
     commoditiesError,
     
-    // Actions
+    // Functions
     getCommodity,
-    refreshPrediction: refreshPredictionMutation.mutate,
-    isRefreshingPrediction: refreshPredictionMutation.isPending,
-    calculateRisk: calculateRiskMutation.mutate,
-    isCalculatingRisk: calculateRiskMutation.isPending,
-    riskResults: calculateRiskMutation.data,
-    updateRiskPreference,
+    refreshPrediction,
+    calculateRisk,
+    updateRiskPreference
   };
 }
