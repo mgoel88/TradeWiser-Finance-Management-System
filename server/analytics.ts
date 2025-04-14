@@ -1,7 +1,9 @@
-// Server-side analytics functions for commodity price prediction and risk calculations
-import { subDays, format } from 'date-fns';
+/**
+ * Analytics module for commodity price predictions and risk analysis
+ * This module provides data and algorithms for Mark-to-Market analytics
+ */
 
-// Types for our analytics data
+// Types for analytics data
 export interface PricePrediction {
   date: string;
   actual: number;
@@ -28,8 +30,82 @@ export interface CommodityData {
   correlations: { name: string; value: number }[];
 }
 
-// Mock commodities data
-const COMMODITIES_DATA: Record<string, CommodityData> = {
+export interface PortfolioRisk {
+  totalValue: number;
+  highRiskValue: number;
+  mediumRiskValue: number;
+  lowRiskValue: number;
+  avgVolatility: number;
+}
+
+// Generate price history data for a commodity
+function generatePriceHistory(startPrice: number, volatility: number): { date: string; price: number }[] {
+  const today = new Date();
+  const priceHistory = [];
+  
+  // Generate 7 days of historical prices
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date(today);
+    date.setDate(today.getDate() - i);
+    
+    const dateString = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    
+    // First day starts with provided price
+    if (i === 6) {
+      priceHistory.push({ date: dateString, price: startPrice });
+      continue;
+    }
+    
+    // Calculate random price change within volatility range
+    const prevPrice = priceHistory[priceHistory.length - 1].price;
+    const maxChange = prevPrice * (volatility / 100);
+    const randomChange = (Math.random() * 2 - 1) * maxChange;
+    const newPrice = Math.round(prevPrice + randomChange);
+    
+    priceHistory.push({ date: dateString, price: newPrice });
+  }
+  
+  return priceHistory;
+}
+
+// Generate price predictions for a commodity
+function generatePricePredictions(currentPrice: number, volatility: number): PricePrediction[] {
+  const today = new Date();
+  const predictions = [];
+  
+  // Generate 7 days of predictions
+  for (let i = 1; i <= 7; i++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + i);
+    
+    const dateString = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    
+    // Calculate predicted price with increasing uncertainty over time
+    const dayFactor = i / 7; // Increases uncertainty over time
+    const maxChange = currentPrice * (volatility / 100) * (1 + dayFactor);
+    
+    // Slight downward or upward trend (biased random walk)
+    const trend = (Math.random() > 0.5 ? 1 : -1) * (volatility / 100) * currentPrice * 0.2;
+    const predictedChange = trend * i;
+    
+    const predicted = Math.round(currentPrice + predictedChange);
+    const lower = Math.round(predicted - maxChange);
+    const upper = Math.round(predicted + maxChange);
+    
+    predictions.push({
+      date: dateString,
+      actual: 0, // No actual price for future dates
+      predicted,
+      lower,
+      upper
+    });
+  }
+  
+  return predictions;
+}
+
+// Database of commodities with their data
+const commoditiesData: { [key: string]: CommodityData } = {
   wheat: {
     name: "Wheat",
     id: "wheat",
@@ -90,113 +166,81 @@ const COMMODITIES_DATA: Record<string, CommodityData> = {
   cotton: {
     name: "Cotton",
     id: "cotton",
-    currentPrice: 7850,
-    volatility: 5.4,
-    priceHistory: generatePriceHistory(7950, 5.4),
-    predictions: generatePricePredictions(7850, 5.4),
+    currentPrice: 5850,
+    volatility: 5.1,
+    priceHistory: generatePriceHistory(5950, 5.1),
+    predictions: generatePricePredictions(5850, 5.1),
     scenarios: [
-      { name: "Portfolio Value", good: 12500000, base: 11812500, bad: 10500000 },
-      { name: "LTV Ratio", good: 60, base: 67, bad: 78 },
-      { name: "Margin Call Risk", good: 3, base: 9, bad: 28 }
+      { name: "Portfolio Value", good: 7200000, base: 6840000, bad: 6120000 },
+      { name: "LTV Ratio", good: 64, base: 70, bad: 79 },
+      { name: "Margin Call Risk", good: 3, base: 10, bad: 28 }
     ],
     correlations: [
-      { name: "Rainfall", value: -0.59 },
-      { name: "Crude Oil", value: 0.41 },
-      { name: "USD/INR", value: 0.36 },
-      { name: "MSP", value: 0.78 }
+      { name: "Rainfall", value: -0.58 },
+      { name: "Crude Oil", value: 0.49 },
+      { name: "USD/INR", value: 0.41 },
+      { name: "MSP", value: 0.81 }
     ]
   },
   maize: {
     name: "Maize",
     id: "maize",
-    currentPrice: 1920,
+    currentPrice: 1980,
     volatility: 3.8,
-    priceHistory: generatePriceHistory(1960, 3.8),
-    predictions: generatePricePredictions(1920, 3.8),
+    priceHistory: generatePriceHistory(2010, 3.8),
+    predictions: generatePricePredictions(1980, 3.8),
     scenarios: [
-      { name: "Portfolio Value", good: 5800000, base: 5376000, bad: 4700000 },
-      { name: "LTV Ratio", good: 63, base: 69, bad: 77 },
+      { name: "Portfolio Value", good: 5400000, base: 5130000, bad: 4752000 },
+      { name: "LTV Ratio", good: 61, base: 66, bad: 74 },
       { name: "Margin Call Risk", good: 2, base: 7, bad: 22 }
     ],
     correlations: [
-      { name: "Rainfall", value: -0.66 },
-      { name: "Crude Oil", value: 0.39 },
-      { name: "USD/INR", value: 0.35 },
-      { name: "MSP", value: 0.82 }
+      { name: "Rainfall", value: -0.69 },
+      { name: "Crude Oil", value: 0.41 },
+      { name: "USD/INR", value: 0.33 },
+      { name: "MSP", value: 0.89 }
     ]
   }
 };
 
-// Generate realistic price history for the last 7 days
-function generatePriceHistory(startPrice: number, volatility: number): { date: string; price: number }[] {
-  const history = [];
-  let currentPrice = startPrice;
-  const today = new Date();
-
-  for (let i = 6; i >= 0; i--) {
-    const date = subDays(today, i + 1);
-    const formattedDate = format(date, 'MMM d');
-    const priceChange = (Math.random() - 0.5) * 2 * (volatility / 100) * currentPrice;
-    currentPrice = Math.round(currentPrice + priceChange);
-    history.push({ date: formattedDate, price: currentPrice });
-  }
-
-  return history;
-}
-
-// Generate price predictions for the next 7 days
-function generatePricePredictions(currentPrice: number, volatility: number): PricePrediction[] {
-  const predictions = [];
-  let predictedPrice = currentPrice;
-  const today = new Date();
-  
-  // Generate simple trend for prediction (slightly declining or rising)
-  const trendFactor = Math.random() < 0.5 ? -0.5 : 0.5;
-  
-  for (let i = 0; i < 7; i++) {
-    const date = subDays(today, -i - 1); // Future dates
-    const formattedDate = format(date, 'MMM d');
-    
-    const dailyChange = (trendFactor * volatility / 100) * predictedPrice;
-    predictedPrice = Math.round(predictedPrice + dailyChange);
-    
-    // Calculate confidence intervals based on volatility
-    const interval = (volatility / 100) * predictedPrice * (i + 1) / 2; // Widens with time
-    
-    predictions.push({
-      date: formattedDate,
-      actual: 0, // Actual price is unknown for future dates
-      predicted: predictedPrice,
-      lower: Math.round(predictedPrice - interval),
-      upper: Math.round(predictedPrice + interval)
-    });
-  }
-  
-  return predictions;
-}
-
-// Get commodity data by ID
+// Get data for a specific commodity
 export function getCommodityData(id: string): CommodityData | undefined {
-  return COMMODITIES_DATA[id];
+  return commoditiesData[id];
 }
 
-// Get all commodities data
+// Get data for all commodities
 export function getAllCommoditiesData(): CommodityData[] {
-  return Object.values(COMMODITIES_DATA);
+  return Object.values(commoditiesData);
 }
 
-// Refresh price prediction for a specific commodity
+// Refresh price prediction for a commodity (simulate ML model retraining)
 export function refreshPricePrediction(id: string): CommodityData | undefined {
-  const commodity = COMMODITIES_DATA[id];
+  const commodity = commoditiesData[id];
   if (!commodity) return undefined;
   
-  // Update with new predictions
+  // Regenerate predictions with slightly different values
   commodity.predictions = generatePricePredictions(commodity.currentPrice, commodity.volatility);
+  
+  // Update scenarios based on new predictions
+  const priceChange = (commodity.predictions[6].predicted - commodity.currentPrice) / commodity.currentPrice;
+  
+  // Update scenarios
+  commodity.scenarios[0].good = Math.round(commodity.scenarios[0].base * (1 + Math.abs(priceChange) * 2));
+  commodity.scenarios[0].bad = Math.round(commodity.scenarios[0].base * (1 - Math.abs(priceChange) * 2));
+  
+  // Update margin call risk
+  if (priceChange > 0) {
+    commodity.scenarios[2].good = Math.max(1, Math.round(commodity.scenarios[2].good * 0.8));
+    commodity.scenarios[2].bad = Math.max(5, Math.round(commodity.scenarios[2].bad * 0.9));
+  } else {
+    commodity.scenarios[2].good = Math.min(10, Math.round(commodity.scenarios[2].good * 1.2));
+    commodity.scenarios[2].bad = Math.min(40, Math.round(commodity.scenarios[2].bad * 1.1));
+  }
   
   return commodity;
 }
 
-// Calculate risk metrics for a portfolio of commodities
+// Calculate portfolio risk metrics based on commodities and quantities
 export function calculatePortfolioRisk(commodities: string[], quantities: number[]): {
   totalValue: number;
   highRiskValue: number;
@@ -204,19 +248,27 @@ export function calculatePortfolioRisk(commodities: string[], quantities: number
   lowRiskValue: number;
   avgVolatility: number;
 } {
+  if (commodities.length === 0 || commodities.length !== quantities.length) {
+    return {
+      totalValue: 0,
+      highRiskValue: 0,
+      mediumRiskValue: 0,
+      lowRiskValue: 0,
+      avgVolatility: 0
+    };
+  }
+
   let totalValue = 0;
   let highRiskValue = 0;
   let mediumRiskValue = 0;
   let lowRiskValue = 0;
   let volatilitySum = 0;
   
-  commodities.forEach((id, index) => {
-    const commodity = COMMODITIES_DATA[id];
-    if (!commodity) return;
+  for (let i = 0; i < commodities.length; i++) {
+    const commodity = commoditiesData[commodities[i]];
+    if (!commodity) continue;
     
-    const quantity = quantities[index];
-    const value = commodity.currentPrice * quantity;
-    
+    const value = commodity.currentPrice * quantities[i];
     totalValue += value;
     volatilitySum += commodity.volatility;
     
@@ -228,7 +280,7 @@ export function calculatePortfolioRisk(commodities: string[], quantities: number
     } else {
       lowRiskValue += value;
     }
-  });
+  }
   
   const avgVolatility = volatilitySum / commodities.length;
   

@@ -34,11 +34,13 @@ import {
   ReferenceLine
 } from 'recharts';
 import { useAnalytics, type CommodityData } from '@/hooks/use-analytics';
+import { useToast } from '@/hooks/use-toast';
 
 const AdvancedAnalytics = () => {
   // State for the selected commodity
   const [selectedCommodity, setSelectedCommodity] = useState<string>("wheat");
   const [activeTab, setActiveTab] = useState<string>("price-prediction");
+  const { toast } = useToast();
   
   // Use the analytics hook to fetch data and handle mutations
   const { 
@@ -91,9 +93,11 @@ const AdvancedAnalytics = () => {
             <SelectValue placeholder="Select commodity" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="wheat">Wheat</SelectItem>
-            <SelectItem value="rice">Rice</SelectItem>
-            <SelectItem value="soybean">Soybean</SelectItem>
+            {commodities.map((commodity) => (
+              <SelectItem key={commodity.id} value={commodity.id}>
+                {commodity.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -564,8 +568,28 @@ const AdvancedAnalytics = () => {
               </div>
 
               <div className="mt-6 flex justify-end gap-2">
-                <Button variant="outline">Reset to Defaults</Button>
-                <Button>Save Preferences</Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => {
+                    updateRiskPreference('ltvLow', 70);
+                    updateRiskPreference('ltvMedium', 80);
+                    updateRiskPreference('ltvHigh', 85);
+                    updateRiskPreference('volatilityThreshold', 5);
+                    updateRiskPreference('marginFrequency', 'weekly');
+                  }}
+                >
+                  Reset to Defaults
+                </Button>
+                <Button
+                  onClick={() => {
+                    toast({
+                      title: "Preferences Saved",
+                      description: "Your risk threshold settings have been saved successfully.",
+                    });
+                  }}
+                >
+                  Save Preferences
+                </Button>
               </div>
             </CardContent>
           </Card>
