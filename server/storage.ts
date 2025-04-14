@@ -1,5 +1,5 @@
-import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts, lendingPartners, coLendingArrangements, coLendingParticipations } from "@shared/schema";
-import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert, type LendingPartner, type InsertLendingPartner, type CoLendingArrangement, type InsertCoLendingArrangement, type CoLendingParticipation, type InsertCoLendingParticipation } from "@shared/schema";
+import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts, lendingPartners, coLendingArrangements, coLendingParticipations, tenants } from "@shared/schema";
+import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert, type LendingPartner, type InsertLendingPartner, type CoLendingArrangement, type InsertCoLendingArrangement, type CoLendingParticipation, type InsertCoLendingParticipation, type Tenant, type InsertTenant } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, desc, gte, lte } from "drizzle-orm";
 import * as expressSession from "express-session";
@@ -45,9 +45,17 @@ export interface IStorage {
   invalidateUserSession(sessionId: string, reason: string): Promise<void>;
   invalidateAllUserSessions(userId: number, reason: string): Promise<void>;
   
+  // Tenant Management
+  getTenant(id: number): Promise<Tenant | undefined>;
+  getTenantByCode(code: string): Promise<Tenant | undefined>;
+  getAllTenants(): Promise<Tenant[]>;
+  createTenant(tenant: InsertTenant): Promise<Tenant>;
+  updateTenant(id: number, data: Partial<Tenant>): Promise<Tenant | undefined>;
+  
   // User Management
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUsersByTenant(tenantId: number): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: number, data: Partial<User>): Promise<User | undefined>;
   getUsersByRole(role: string): Promise<User[]>;
@@ -146,6 +154,38 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  // Tenant Management
+  async getTenant(id: number): Promise<Tenant | undefined> {
+    const [tenant] = await db.select().from(tenants).where(eq(tenants.id, id));
+    return tenant;
+  }
+
+  async getTenantByCode(code: string): Promise<Tenant | undefined> {
+    const [tenant] = await db.select().from(tenants).where(eq(tenants.code, code));
+    return tenant;
+  }
+
+  async getAllTenants(): Promise<Tenant[]> {
+    return await db.select().from(tenants);
+  }
+
+  async createTenant(insertTenant: InsertTenant): Promise<Tenant> {
+    const [tenant] = await db
+      .insert(tenants)
+      .values(insertTenant)
+      .returning();
+    return tenant;
+  }
+
+  async updateTenant(id: number, data: Partial<Tenant>): Promise<Tenant | undefined> {
+    const [tenant] = await db
+      .update(tenants)
+      .set(data)
+      .where(eq(tenants.id, id))
+      .returning();
+    return tenant;
+  }
+
   // User Session Management
   async createUserSession(session: CreateUserSessionParams): Promise<UserSession> {
     // Create a new user session record in the database
@@ -221,6 +261,11 @@ export class DatabaseStorage implements IStorage {
   // Get all users by role
   async getUsersByRole(role: string): Promise<User[]> {
     return await db.select().from(users).where(eq(users.role, role));
+  }
+
+  // Get all users for a specific tenant
+  async getUsersByTenant(tenantId: number): Promise<User[]> {
+    return await db.select().from(users).where(eq(users.tenantId, tenantId));
   }
 
   // User Management
