@@ -19,6 +19,7 @@ import Settings from "@/pages/settings";
 import LendingPartners from "@/pages/lending-partners";
 import CoLendingArrangements from "@/pages/co-lending-arrangements";
 import WebhookManagement from "@/pages/webhook-management";
+import RegulatoryCompliance from "@/pages/regulatory-compliance";
 import { ProtectedRoute } from "./lib/protected-route";
 import { AuthProvider } from "./hooks/use-auth";
 
@@ -72,6 +73,9 @@ function Router() {
       
       {/* Webhook management - Admin only */}
       <ProtectedRoute path="/webhook-management" component={WebhookManagement} requiredRole="admin" />
+      
+      {/* Regulatory compliance - Admin and compliance_officer only */}
+      <ProtectedRoute path="/regulatory-compliance" component={RegulatoryCompliance} requiredRole="compliance_officer" />
       
       {/* These sections will be implemented later */}
       

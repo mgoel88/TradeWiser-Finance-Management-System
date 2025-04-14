@@ -128,6 +128,14 @@ export const loans = pgTable("loans", {
   sanctionDate: timestamp("sanction_date").notNull(),
   maturityDate: timestamp("maturity_date"),
   status: text("status").notNull().default("pending"), // pending, active, closed, defaulted
+  
+  // RBI Priority Sector Lending Classification
+  isPSL: boolean("is_psl").default(false),
+  pslCategory: text("psl_category"), // agriculture, msme, export, education, housing, social, etc.
+  pslSubCategory: text("psl_sub_category"), // crop_loan, farm_machinery, etc.
+  pslCertificationDate: timestamp("psl_certification_date"),
+  pslCertifiedBy: integer("psl_certified_by").references(() => users.id),
+  
   createdBy: integer("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at"),
