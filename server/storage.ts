@@ -174,34 +174,57 @@ export class DatabaseStorage implements IStorage {
   // Tenant Management
   async getTenant(id: number): Promise<Tenant | undefined> {
     try {
-      // Explicitly select columns to avoid issues with schema mismatch
-      const [tenant] = await db.select({
-        id: tenants.id,
-        name: tenants.name,
-        code: tenants.code,
-        industry: tenants.industry,
-        address: tenants.address,
-        contactEmail: tenants.contactEmail,
-        contactPhone: tenants.contactPhone,
-        logoUrl: tenants.logoUrl,
-        faviconUrl: tenants.faviconUrl,
-        primaryColor: tenants.primaryColor,
-        secondaryColor: tenants.secondaryColor,
-        darkMode: tenants.darkMode,
-        customDomain: tenants.customDomain,
-        subdomain: tenants.subdomain,
-        subscriptionTier: tenants.subscriptionTier,
-        subscriptionExpiresAt: tenants.subscriptionExpiresAt,
-        billingCycle: tenants.billingCycle,
-        maxUsers: tenants.maxUsers
-      }).from(tenants).where(eq(tenants.id, id));
-
-      // Add a default category since it's missing in the database
-      if (tenant) {
-        tenant.category = 'financial';
+      // Use a raw SQL query to ensure we only get columns that actually exist
+      const query = `
+        SELECT id, name, code, industry, address, contact_email, contact_phone, 
+               logo_url, primary_color, active, subscription_tier, subscription_expires_at, 
+               custom_settings, created_at, updated_at
+        FROM tenants
+        WHERE id = $1
+      `;
+      
+      const result = await pool.query(query, [id]);
+      
+      if (result.rows.length === 0) {
+        return undefined;
       }
       
-      return tenant;
+      const dbTenant = result.rows[0];
+      
+      // Map database column names to camelCase property names
+      const tenant = {
+        id: dbTenant.id,
+        name: dbTenant.name,
+        code: dbTenant.code,
+        industry: dbTenant.industry,
+        address: dbTenant.address,
+        contactEmail: dbTenant.contact_email,
+        contactPhone: dbTenant.contact_phone,
+        logoUrl: dbTenant.logo_url,
+        primaryColor: dbTenant.primary_color,
+        active: dbTenant.active,
+        subscriptionTier: dbTenant.subscription_tier,
+        subscriptionExpiresAt: dbTenant.subscription_expires_at,
+        customSettings: dbTenant.custom_settings,
+        createdAt: dbTenant.created_at,
+        updatedAt: dbTenant.updated_at,
+        
+        // Add missing fields with default values
+        category: 'financial',
+        faviconUrl: null,
+        secondaryColor: '#f59e0b',
+        darkMode: false,
+        customDomain: null,
+        subdomain: dbTenant.code,
+        billingCycle: 'monthly',
+        maxUsers: 10,
+        allowedModules: null,
+        featureFlags: null,
+        apiAccessEnabled: false,
+        onboardingComplete: true
+      };
+      
+      return tenant as any;
     } catch (error) {
       console.error('Error in getTenant:', error);
       return undefined;
@@ -210,34 +233,57 @@ export class DatabaseStorage implements IStorage {
 
   async getTenantByCode(code: string): Promise<Tenant | undefined> {
     try {
-      // Explicitly select columns to avoid issues with schema mismatch
-      const [tenant] = await db.select({
-        id: tenants.id,
-        name: tenants.name,
-        code: tenants.code,
-        industry: tenants.industry,
-        address: tenants.address,
-        contactEmail: tenants.contactEmail,
-        contactPhone: tenants.contactPhone,
-        logoUrl: tenants.logoUrl,
-        faviconUrl: tenants.faviconUrl,
-        primaryColor: tenants.primaryColor,
-        secondaryColor: tenants.secondaryColor,
-        darkMode: tenants.darkMode,
-        customDomain: tenants.customDomain,
-        subdomain: tenants.subdomain,
-        subscriptionTier: tenants.subscriptionTier,
-        subscriptionExpiresAt: tenants.subscriptionExpiresAt,
-        billingCycle: tenants.billingCycle,
-        maxUsers: tenants.maxUsers
-      }).from(tenants).where(eq(tenants.code, code));
-
-      // Add a default category since it's missing in the database
-      if (tenant) {
-        tenant.category = 'financial';
+      // Use a raw SQL query to ensure we only get columns that actually exist
+      const query = `
+        SELECT id, name, code, industry, address, contact_email, contact_phone, 
+               logo_url, primary_color, active, subscription_tier, subscription_expires_at, 
+               custom_settings, created_at, updated_at
+        FROM tenants
+        WHERE code = $1
+      `;
+      
+      const result = await pool.query(query, [code]);
+      
+      if (result.rows.length === 0) {
+        return undefined;
       }
       
-      return tenant;
+      const dbTenant = result.rows[0];
+      
+      // Map database column names to camelCase property names
+      const tenant = {
+        id: dbTenant.id,
+        name: dbTenant.name,
+        code: dbTenant.code,
+        industry: dbTenant.industry,
+        address: dbTenant.address,
+        contactEmail: dbTenant.contact_email,
+        contactPhone: dbTenant.contact_phone,
+        logoUrl: dbTenant.logo_url,
+        primaryColor: dbTenant.primary_color,
+        active: dbTenant.active,
+        subscriptionTier: dbTenant.subscription_tier,
+        subscriptionExpiresAt: dbTenant.subscription_expires_at,
+        customSettings: dbTenant.custom_settings,
+        createdAt: dbTenant.created_at,
+        updatedAt: dbTenant.updated_at,
+        
+        // Add missing fields with default values
+        category: 'financial',
+        faviconUrl: null,
+        secondaryColor: '#f59e0b',
+        darkMode: false,
+        customDomain: null,
+        subdomain: dbTenant.code,
+        billingCycle: 'monthly',
+        maxUsers: 10,
+        allowedModules: null,
+        featureFlags: null,
+        apiAccessEnabled: false,
+        onboardingComplete: true
+      };
+      
+      return tenant as any;
     } catch (error) {
       console.error('Error in getTenantByCode:', error);
       return undefined;
@@ -246,33 +292,48 @@ export class DatabaseStorage implements IStorage {
 
   async getAllTenants(): Promise<Tenant[]> {
     try {
-      // Explicitly select columns to avoid issues with schema mismatch
-      const results = await db.select({
-        id: tenants.id,
-        name: tenants.name,
-        code: tenants.code,
-        industry: tenants.industry,
-        address: tenants.address,
-        contactEmail: tenants.contactEmail,
-        contactPhone: tenants.contactPhone,
-        logoUrl: tenants.logoUrl,
-        faviconUrl: tenants.faviconUrl,
-        primaryColor: tenants.primaryColor,
-        secondaryColor: tenants.secondaryColor,
-        darkMode: tenants.darkMode,
-        customDomain: tenants.customDomain,
-        subdomain: tenants.subdomain,
-        subscriptionTier: tenants.subscriptionTier,
-        subscriptionExpiresAt: tenants.subscriptionExpiresAt,
-        billingCycle: tenants.billingCycle,
-        maxUsers: tenants.maxUsers
-      }).from(tenants);
+      // Use a raw SQL query to ensure we only get columns that actually exist
+      const query = `
+        SELECT id, name, code, industry, address, contact_email, contact_phone, 
+               logo_url, primary_color, active, subscription_tier, subscription_expires_at, 
+               custom_settings, created_at, updated_at
+        FROM tenants
+      `;
       
-      // Add default category for each tenant
-      return results.map(tenant => ({
-        ...tenant,
-        category: 'financial'
-      }));
+      const result = await pool.query(query);
+      
+      // Map database column names to camelCase property names and add missing fields
+      return result.rows.map(dbTenant => ({
+        id: dbTenant.id,
+        name: dbTenant.name,
+        code: dbTenant.code,
+        industry: dbTenant.industry,
+        address: dbTenant.address,
+        contactEmail: dbTenant.contact_email,
+        contactPhone: dbTenant.contact_phone,
+        logoUrl: dbTenant.logo_url,
+        primaryColor: dbTenant.primary_color,
+        active: dbTenant.active,
+        subscriptionTier: dbTenant.subscription_tier,
+        subscriptionExpiresAt: dbTenant.subscription_expires_at,
+        customSettings: dbTenant.custom_settings,
+        createdAt: dbTenant.created_at,
+        updatedAt: dbTenant.updated_at,
+        
+        // Add missing fields with default values
+        category: 'financial',
+        faviconUrl: null,
+        secondaryColor: '#f59e0b',
+        darkMode: false,
+        customDomain: null,
+        subdomain: dbTenant.code,
+        billingCycle: 'monthly',
+        maxUsers: 10,
+        allowedModules: null,
+        featureFlags: null,
+        apiAccessEnabled: false,
+        onboardingComplete: true
+      })) as any[];
     } catch (error) {
       console.error('Error in getAllTenants:', error);
       return [];
@@ -281,19 +342,78 @@ export class DatabaseStorage implements IStorage {
 
   async createTenant(insertTenant: InsertTenant): Promise<Tenant> {
     try {
-      // Remove category from insert data to avoid database error
-      const { category, ...insertData } = insertTenant as any;
+      // Filter out properties that don't exist in the database schema
+      const {
+        category, faviconUrl, secondaryColor, darkMode, customDomain, 
+        subdomain, billingCycle, maxUsers, allowedModules, featureFlags, 
+        apiAccessEnabled, onboardingComplete, ...validData
+      } = insertTenant as any;
       
-      const [tenant] = await db
-        .insert(tenants)
-        .values(insertData)
-        .returning();
+      // Ensure these fields have snake_case names in the SQL query
+      const query = `
+        INSERT INTO tenants (
+          name, code, industry, address, contact_email, contact_phone,
+          logo_url, primary_color, active, subscription_tier, 
+          subscription_expires_at, custom_settings
+        ) 
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING id, name, code, industry, address, contact_email, contact_phone, 
+                 logo_url, primary_color, active, subscription_tier, 
+                 subscription_expires_at, custom_settings, created_at, updated_at
+      `;
+      
+      const values = [
+        validData.name, 
+        validData.code, 
+        validData.industry, 
+        validData.address, 
+        validData.contactEmail, 
+        validData.contactPhone,
+        validData.logoUrl, 
+        validData.primaryColor, 
+        validData.active === undefined ? true : validData.active, 
+        validData.subscriptionTier, 
+        validData.subscriptionExpiresAt,
+        validData.customSettings || {}
+      ];
+      
+      const result = await pool.query(query, values);
+      const dbTenant = result.rows[0];
+      
+      // Map database column names to camelCase property names
+      const tenant = {
+        id: dbTenant.id,
+        name: dbTenant.name,
+        code: dbTenant.code,
+        industry: dbTenant.industry,
+        address: dbTenant.address,
+        contactEmail: dbTenant.contact_email,
+        contactPhone: dbTenant.contact_phone,
+        logoUrl: dbTenant.logo_url,
+        primaryColor: dbTenant.primary_color,
+        active: dbTenant.active,
+        subscriptionTier: dbTenant.subscription_tier,
+        subscriptionExpiresAt: dbTenant.subscription_expires_at,
+        customSettings: dbTenant.custom_settings,
+        createdAt: dbTenant.created_at,
+        updatedAt: dbTenant.updated_at,
         
-      // Add default category to the returned tenant
-      return {
-        ...tenant,
-        category: category || 'financial'
+        // Add missing fields with default/provided values
+        category: category || 'financial',
+        faviconUrl: faviconUrl || null,
+        secondaryColor: secondaryColor || '#f59e0b',
+        darkMode: darkMode || false,
+        customDomain: customDomain || null,
+        subdomain: subdomain || dbTenant.code,
+        billingCycle: billingCycle || 'monthly',
+        maxUsers: maxUsers || 10,
+        allowedModules: allowedModules || null,
+        featureFlags: featureFlags || null,
+        apiAccessEnabled: apiAccessEnabled || false,
+        onboardingComplete: onboardingComplete || true
       };
+      
+      return tenant as any;
     } catch (error) {
       console.error('Error in createTenant:', error);
       throw error;
@@ -302,24 +422,136 @@ export class DatabaseStorage implements IStorage {
 
   async updateTenant(id: number, data: Partial<Tenant>): Promise<Tenant | undefined> {
     try {
-      // Remove category from update data to avoid database error
-      const { category, ...updateData } = data as any;
+      // Filter out properties that don't exist in the database schema
+      const {
+        category, faviconUrl, secondaryColor, darkMode, customDomain, 
+        subdomain, billingCycle, maxUsers, allowedModules, featureFlags, 
+        apiAccessEnabled, onboardingComplete, ...validData
+      } = data as any;
       
-      const [tenant] = await db
-        .update(tenants)
-        .set(updateData)
-        .where(eq(tenants.id, id))
-        .returning();
-        
-      if (tenant) {
-        // Add default category to the returned tenant
-        return {
-          ...tenant,
-          category: category || 'financial'
-        };
+      // Build the SET clause dynamically based on provided fields
+      const setClauses = [];
+      const values = [id]; // First parameter is the ID
+      let paramIndex = 2; // Start at 2 since $1 is already the ID
+      
+      if (validData.name !== undefined) {
+        setClauses.push(`name = $${paramIndex++}`);
+        values.push(validData.name);
       }
       
-      return undefined;
+      if (validData.code !== undefined) {
+        setClauses.push(`code = $${paramIndex++}`);
+        values.push(validData.code);
+      }
+      
+      if (validData.industry !== undefined) {
+        setClauses.push(`industry = $${paramIndex++}`);
+        values.push(validData.industry);
+      }
+      
+      if (validData.address !== undefined) {
+        setClauses.push(`address = $${paramIndex++}`);
+        values.push(validData.address);
+      }
+      
+      if (validData.contactEmail !== undefined) {
+        setClauses.push(`contact_email = $${paramIndex++}`);
+        values.push(validData.contactEmail);
+      }
+      
+      if (validData.contactPhone !== undefined) {
+        setClauses.push(`contact_phone = $${paramIndex++}`);
+        values.push(validData.contactPhone);
+      }
+      
+      if (validData.logoUrl !== undefined) {
+        setClauses.push(`logo_url = $${paramIndex++}`);
+        values.push(validData.logoUrl);
+      }
+      
+      if (validData.primaryColor !== undefined) {
+        setClauses.push(`primary_color = $${paramIndex++}`);
+        values.push(validData.primaryColor);
+      }
+      
+      if (validData.active !== undefined) {
+        setClauses.push(`active = $${paramIndex++}`);
+        values.push(validData.active);
+      }
+      
+      if (validData.subscriptionTier !== undefined) {
+        setClauses.push(`subscription_tier = $${paramIndex++}`);
+        values.push(validData.subscriptionTier);
+      }
+      
+      if (validData.subscriptionExpiresAt !== undefined) {
+        setClauses.push(`subscription_expires_at = $${paramIndex++}`);
+        values.push(validData.subscriptionExpiresAt);
+      }
+      
+      if (validData.customSettings !== undefined) {
+        setClauses.push(`custom_settings = $${paramIndex++}`);
+        values.push(validData.customSettings);
+      }
+      
+      // Only proceed if there are fields to update
+      if (setClauses.length === 0) {
+        // No fields to update, fetch the current tenant
+        return await this.getTenant(id);
+      }
+      
+      // Construct the full query
+      const query = `
+        UPDATE tenants 
+        SET ${setClauses.join(', ')}, updated_at = NOW()
+        WHERE id = $1
+        RETURNING id, name, code, industry, address, contact_email, contact_phone, 
+                 logo_url, primary_color, active, subscription_tier, 
+                 subscription_expires_at, custom_settings, created_at, updated_at
+      `;
+      
+      const result = await pool.query(query, values);
+      
+      if (result.rows.length === 0) {
+        return undefined;
+      }
+      
+      const dbTenant = result.rows[0];
+      
+      // Map database column names to camelCase property names
+      const tenant = {
+        id: dbTenant.id,
+        name: dbTenant.name,
+        code: dbTenant.code,
+        industry: dbTenant.industry,
+        address: dbTenant.address,
+        contactEmail: dbTenant.contact_email,
+        contactPhone: dbTenant.contact_phone,
+        logoUrl: dbTenant.logo_url,
+        primaryColor: dbTenant.primary_color,
+        active: dbTenant.active,
+        subscriptionTier: dbTenant.subscription_tier,
+        subscriptionExpiresAt: dbTenant.subscription_expires_at,
+        customSettings: dbTenant.custom_settings,
+        createdAt: dbTenant.created_at,
+        updatedAt: dbTenant.updated_at,
+        
+        // Add missing fields with default/provided values
+        category: category || 'financial',
+        faviconUrl: faviconUrl || null,
+        secondaryColor: secondaryColor || '#f59e0b',
+        darkMode: darkMode || false,
+        customDomain: customDomain || null,
+        subdomain: subdomain || dbTenant.code,
+        billingCycle: billingCycle || 'monthly',
+        maxUsers: maxUsers || 10,
+        allowedModules: allowedModules || null,
+        featureFlags: featureFlags || null,
+        apiAccessEnabled: apiAccessEnabled || false,
+        onboardingComplete: onboardingComplete || true
+      };
+      
+      return tenant as any;
     } catch (error) {
       console.error('Error in updateTenant:', error);
       return undefined;
