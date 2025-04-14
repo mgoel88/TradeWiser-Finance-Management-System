@@ -1171,72 +1171,99 @@ const WarehouseReceipts = () => {
               <p className="text-neutral-500">Real-time portfolio valuation and risk assessment</p>
             </div>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="md:col-span-2">
-              <CardHeader>
-                <CardTitle>Portfolio Summary</CardTitle>
-                <CardDescription>Overall value and distribution by commodity</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-8">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="border rounded-md p-4 text-center">
-                      <p className="text-sm text-neutral-500">Total Portfolio Value</p>
-                      <p className="text-2xl font-bold mt-1">{mtmData.totalValue}</p>
+          
+          {/* Import the AdvancedAnalytics component */}
+          <div className="mt-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              <Card className="md:col-span-2">
+                <CardHeader>
+                  <CardTitle>Portfolio Summary</CardTitle>
+                  <CardDescription>Overall value and distribution by commodity</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-8">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="border rounded-md p-4 text-center">
+                        <p className="text-sm text-neutral-500">Total Portfolio Value</p>
+                        <p className="text-2xl font-bold mt-1">{mtmData.totalValue}</p>
+                      </div>
+                      <div className="border rounded-md p-4 text-center">
+                        <p className="text-sm text-neutral-500">24-Hour Change</p>
+                        <p className="text-2xl font-bold mt-1 text-red-600">{mtmData.priceChange}</p>
+                      </div>
+                      <div className="border rounded-md p-4 text-center">
+                        <p className="text-sm text-neutral-500">Avg. LTV Ratio</p>
+                        <p className="text-2xl font-bold mt-1">68.2%</p>
+                      </div>
                     </div>
-                    <div className="border rounded-md p-4 text-center">
-                      <p className="text-sm text-neutral-500">24-Hour Change</p>
-                      <p className="text-2xl font-bold mt-1 text-red-600">{mtmData.priceChange}</p>
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-neutral-500 mb-3">Value by Commodity</h3>
+                      <div className="h-[200px] w-full bg-neutral-50 rounded-md relative">
+                        <div className="absolute inset-0 flex items-center justify-center text-neutral-400">
+                          Portfolio distribution chart will appear here
+                        </div>
+                      </div>
                     </div>
-                    <div className="border rounded-md p-4 text-center">
-                      <p className="text-sm text-neutral-500">Avg. LTV Ratio</p>
-                      <p className="text-2xl font-bold mt-1">68.2%</p>
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500 mb-3">Value by Commodity</h3>
-                    <div className="h-[200px] w-full bg-neutral-50 rounded-md relative">
-                      <div className="absolute inset-0 flex items-center justify-center text-neutral-400">
-                        Portfolio distribution chart will appear here
+                    
+                    <div>
+                      <h3 className="text-sm font-medium text-neutral-500 mb-3">Market Price Trends</h3>
+                      <div className="space-y-3">
+                        {mtmData.commodityTrends.map((commodity) => (
+                          <div key={commodity.commodity} className="flex items-center justify-between">
+                            <div className="flex items-center">
+                              <div className={`w-2 h-2 rounded-full ${
+                                commodity.status === 'declining' ? 'bg-red-500' : 
+                                commodity.status === 'rising' ? 'bg-green-500' : 'bg-yellow-500'
+                              } mr-2`}></div>
+                              <span>{commodity.commodity}</span>
+                            </div>
+                            <span className={
+                              commodity.trend.startsWith('-') ? 'text-red-600' : 
+                              commodity.trend.startsWith('+') ? 'text-green-600' : ''
+                            }>{commodity.trend}</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
-                  
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500 mb-3">Market Price Trends</h3>
-                    <div className="space-y-3">
-                      {mtmData.commodityTrends.map((commodity) => (
-                        <div key={commodity.commodity} className="flex items-center justify-between">
-                          <div className="flex items-center">
-                            <div className={`w-2 h-2 rounded-full ${
-                              commodity.status === 'declining' ? 'bg-red-500' : 
-                              commodity.status === 'rising' ? 'bg-green-500' : 'bg-yellow-500'
-                            } mr-2`}></div>
-                            <span>{commodity.commodity}</span>
-                          </div>
-                          <span className={
-                            commodity.trend.startsWith('-') ? 'text-red-600' : 
-                            commodity.trend.startsWith('+') ? 'text-green-600' : ''
-                          }>{commodity.trend}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Risk Analysis</CardTitle>
-                <CardDescription>LTV ratio distribution</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {renderRiskAssessment()}
-              </CardContent>
-            </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Risk Analysis</CardTitle>
+                  <CardDescription>LTV ratio distribution</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {renderRiskAssessment()}
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Advanced Analytics Component */}
+            <div className="mt-8">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Advanced Analytics Dashboard</CardTitle>
+                  <CardDescription>
+                    Predictive modeling, scenario analysis, and customizable risk thresholds
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="p-2">
+                    {/* Dynamic import of AdvancedAnalytics to prevent SSR issues with charts */}
+                    <React.Suspense fallback={
+                      <div className="flex items-center justify-center h-96">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+                      </div>
+                    }>
+                      <AdvancedAnalyticsLoader />
+                    </React.Suspense>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       )}
