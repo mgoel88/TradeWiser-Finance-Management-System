@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import MainLayout from '@/components/layout/main-layout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -59,6 +59,14 @@ import {
   ArrowUpDown,
   Clock
 } from 'lucide-react';
+
+// Lazy load the AdvancedAnalytics component to prevent it from causing SSR issues
+const AdvancedAnalytics = lazy(() => import('@/components/warehouse/advanced-analytics'));
+
+// Component to handle the lazy loading of AdvancedAnalytics
+const AdvancedAnalyticsLoader = () => {
+  return <AdvancedAnalytics />;
+};
 
 const WarehouseReceipts = () => {
   const { toast } = useToast();
@@ -1253,13 +1261,13 @@ const WarehouseReceipts = () => {
                 <CardContent>
                   <div className="p-2">
                     {/* Dynamic import of AdvancedAnalytics to prevent SSR issues with charts */}
-                    <React.Suspense fallback={
+                    <Suspense fallback={
                       <div className="flex items-center justify-center h-96">
                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
                       </div>
                     }>
                       <AdvancedAnalyticsLoader />
-                    </React.Suspense>
+                    </Suspense>
                   </div>
                 </CardContent>
               </Card>
