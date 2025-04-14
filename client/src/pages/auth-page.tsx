@@ -300,7 +300,7 @@ export default function AuthPage() {
           </CardContent>
           <CardFooter className="flex justify-center border-t pt-4">
             <p className="text-xs text-center text-neutral-500">
-              By using FinLend Pro, you agree to our 
+              By using WizFin, you agree to our 
               <a href="#" className="text-primary-600 hover:text-primary-800 mx-1">Terms of Service</a>
               and
               <a href="#" className="text-primary-600 hover:text-primary-800 mx-1">Privacy Policy</a>
