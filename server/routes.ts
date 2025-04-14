@@ -33,7 +33,6 @@ import {
 
 // Import the new API modules
 import { registerApiRoutes } from './api';
-import { registerWarehouseReceiptRoutes } from './api/warehouse-receipts';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Create HTTP server
@@ -41,7 +40,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register the standardized API routes (v1)
   registerApiRoutes(app);
-  registerWarehouseReceiptRoutes(app);
   
   // Set up WebSocket server for real-time alerts
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });

@@ -18,6 +18,7 @@ import AuditLogs from "@/pages/audit-logs";
 import Settings from "@/pages/settings";
 import LendingPartners from "@/pages/lending-partners";
 import CoLendingArrangements from "@/pages/co-lending-arrangements";
+import WebhookManagement from "@/pages/webhook-management";
 import { ProtectedRoute } from "./lib/protected-route";
 import { AuthProvider } from "./hooks/use-auth";
 

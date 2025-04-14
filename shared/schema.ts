@@ -416,6 +416,52 @@ export const userTermsAcceptance = pgTable("user_terms_acceptance", {
   userAgent: text("user_agent")
 });
 
+// Webhook Endpoints
+export const webhookEndpoints = pgTable("webhook_endpoints", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  secret: text("secret").notNull(),
+  events: jsonb("events").notNull(), // Array of WebhookEventType
+  description: text("description"),
+  active: boolean("active").notNull().default(true),
+  version: text("version").notNull().default("1.0"),
+  headers: jsonb("headers"), // Custom headers to include
+  retryPolicy: jsonb("retry_policy"), // Retry configuration as JSON
+  createdById: integer("created_by_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at")
+});
+
+// Webhook Events
+export const webhookEvents = pgTable("webhook_events", {
+  id: text("id").primaryKey(), // UUID
+  type: text("type").notNull(), // WebhookEventType
+  data: jsonb("data").notNull(), // Event payload
+  entityType: text("entity_type").notNull(), // Type of entity (loan, receipt, etc.)
+  entityId: integer("entity_id").notNull(), // ID of the entity
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// Webhook Deliveries
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: serial("id").primaryKey(),
+  webhookEndpointId: integer("webhook_endpoint_id").notNull().references(() => webhookEndpoints.id),
+  webhookEventId: text("webhook_event_id").notNull().references(() => webhookEvents.id),
+  status: text("status").notNull(), // WebhookDeliveryStatus
+  requestUrl: text("request_url").notNull(),
+  requestHeaders: jsonb("request_headers"),
+  requestBody: jsonb("request_body"),
+  responseStatusCode: integer("response_status_code"),
+  responseHeaders: jsonb("response_headers"),
+  responseBody: text("response_body"),
+  error: text("error"),
+  attemptCount: integer("attempt_count").notNull().default(1),
+  nextRetryAt: timestamp("next_retry_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at")
+});
+
 
 export const insertWarehouseReceiptSchema = createInsertSchema(warehouseReceipts).omit({
   id: true,
@@ -481,6 +527,23 @@ export const insertCoLendingParticipationSchema = createInsertSchema(coLendingPa
   updatedAt: true,
 });
 
+// Create Insert Schemas for Webhooks
+export const insertWebhookEndpointSchema = createInsertSchema(webhookEndpoints).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
+  createdAt: true,
+});
+
+export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // =============================================
 // TYPE DEFINITIONS
 // =============================================
@@ -527,3 +590,36 @@ export type CoLendingArrangement = typeof coLendingArrangements.$inferSelect;
 
 export type InsertCoLendingParticipation = z.infer<typeof insertCoLendingParticipationSchema>;
 export type CoLendingParticipation = typeof coLendingParticipations.$inferSelect;
+
+export type InsertWebhookEndpoint = z.infer<typeof insertWebhookEndpointSchema>;
+export type WebhookEndpoint = typeof webhookEndpoints.$inferSelect;
+
+export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
+
+export type InsertWebhookDelivery = z.infer<typeof insertWebhookDeliverySchema>;
+export type WebhookDelivery = typeof webhookDeliveries.$inferSelect;
+
+// Define webhook relations after all tables are defined
+export const webhookEndpointRelations = relations(webhookEndpoints, ({ one, many }) => ({
+  createdBy: one(users, {
+    fields: [webhookEndpoints.createdById],
+    references: [users.id],
+  }),
+  deliveries: many(webhookDeliveries),
+}));
+
+export const webhookEventRelations = relations(webhookEvents, ({ many }) => ({
+  deliveries: many(webhookDeliveries)
+}));
+
+export const webhookDeliveryRelations = relations(webhookDeliveries, ({ one }) => ({
+  endpoint: one(webhookEndpoints, {
+    fields: [webhookDeliveries.webhookEndpointId],
+    references: [webhookEndpoints.id],
+  }),
+  event: one(webhookEvents, {
+    fields: [webhookDeliveries.webhookEventId],
+    references: [webhookEvents.id],
+  }),
+}));
