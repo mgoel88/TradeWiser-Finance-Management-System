@@ -70,6 +70,9 @@ function Router() {
       {/* Co-lending arrangements - Admin, treasury, and risk_manager */}
       <ProtectedRoute path="/co-lending-arrangements" component={CoLendingArrangements} requiredRole="treasury" />
       
+      {/* Webhook management - Admin only */}
+      <ProtectedRoute path="/webhook-management" component={WebhookManagement} requiredRole="admin" />
+      
       {/* These sections will be implemented later */}
       
       {/* Fallback to 404 */}

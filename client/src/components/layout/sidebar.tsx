@@ -54,6 +54,10 @@ const Sidebar = ({
     { name: 'Audit Logs', icon: 'fact_check', path: '/audit-logs', minRoleLevel: 4 },
     { name: 'Settings', icon: 'settings', path: '/settings', minRoleLevel: 4 },
   ].filter(item => roleLevel >= item.minRoleLevel);
+  
+  const integrationsNavItems = [
+    { name: 'Webhook Management', icon: 'sync', path: '/webhook-management', minRoleLevel: 4 },
+  ].filter(item => roleLevel >= item.minRoleLevel);
 
   // Check if path is active
   const isActive = (path: string) => {
@@ -116,6 +120,15 @@ const Sidebar = ({
           <>
             <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Compliance</div>
             {complianceNavItems.map((item) => (
+              <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
+            ))}
+          </>
+        )}
+        
+        {integrationsNavItems.length > 0 && (
+          <>
+            <div className="px-4 mt-6 mb-2 text-xs font-semibold text-primary-300 uppercase">Integrations</div>
+            {integrationsNavItems.map((item) => (
               <NavLink key={item.path} name={item.name} icon={item.icon} path={item.path} />
             ))}
           </>
