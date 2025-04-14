@@ -1,8 +1,8 @@
 import { Express } from "express";
-import { approvalWorkflowRouter } from "./approval-workflow";
+import approvalWorkflowRouter from "./approval-workflow";
 
 /**
- * Register approval workflow API routes
+ * Register approval workflow related routes
  * @param app Express application
  */
 export function registerApprovalWorkflowRoutes(app: Express) {

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { Permission, hasPermission } from "@shared/identity";
+import { Permission, hasPermission as checkUserPermission } from "@shared/identity";
 import { createAuditLog } from "../services/audit-service";
 import { ActivityType } from "@shared/identity";
 
@@ -8,7 +8,7 @@ import { ActivityType } from "@shared/identity";
  * @param requiredPermissions Array of permissions, any of which grants access
  * @returns Express middleware function
  */
-export function hasPermission(requiredPermissions: Permission[]) {
+export function checkPermission(requiredPermissions: Permission[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.isAuthenticated() || !req.user) {
@@ -17,7 +17,7 @@ export function hasPermission(requiredPermissions: Permission[]) {
 
       const user = req.user;
       const hasAccess = requiredPermissions.some(permission => 
-        hasPermission(user.role, permission, user.permissions)
+        checkUserPermission(user.role, permission, user.permissions)
       );
 
       if (!hasAccess) {
