@@ -79,6 +79,9 @@ export const warehouseReceipts = pgTable("warehouse_receipts", {
   lienStatus: text("lien_status").notNull().default("unlocked"), // unlocked, partial_lien, full_lien
   borrowerId: integer("borrower_id").notNull().references(() => borrowers.id),
   verificationStatus: text("verification_status").notNull().default("pending"), // pending, verified, rejected
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: integer("verified_by").references(() => users.id),
+  verificationMethod: text("verification_method"), // physical, blockchain, qr_code, etc.
   createdAt: timestamp("created_at").defaultNow(),
   qualityParameters: json("quality_parameters"),
 });

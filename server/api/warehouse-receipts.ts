@@ -122,7 +122,7 @@ export function registerWarehouseReceiptRoutes(app: Express) {
     isAuthenticated,
     hasPermissionMiddleware(Permission.CREATE_WAREHOUSE_RECEIPTS),
     validateRequest(createWarehouseReceiptSchema),
-    auditLog('CREATE', 'warehouse_receipt'),
+    auditLog(ActivityType.CREATE, 'warehouse_receipt'),
     async (req, res) => {
       try {
         // Check if receipt number already exists
@@ -158,7 +158,7 @@ export function registerWarehouseReceiptRoutes(app: Express) {
   app.patch('/api/v1/warehouse-receipts/:id',
     isAuthenticated,
     hasPermissionMiddleware(Permission.EDIT_WAREHOUSE_RECEIPTS),
-    auditLog('UPDATE', 'warehouse_receipt'),
+    auditLog(ActivityType.UPDATE, 'warehouse_receipt'),
     async (req, res) => {
       try {
         const id = parseInt(req.params.id);
@@ -201,7 +201,7 @@ export function registerWarehouseReceiptRoutes(app: Express) {
   app.post('/api/v1/warehouse-receipts/:id/verify',
     isAuthenticated,
     hasPermissionMiddleware(Permission.VERIFY_WAREHOUSE_RECEIPTS),
-    auditLog('VERIFY', 'warehouse_receipt'),
+    auditLog(ActivityType.VERIFY, 'warehouse_receipt'),
     async (req, res) => {
       try {
         const id = parseInt(req.params.id);

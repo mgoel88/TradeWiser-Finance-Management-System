@@ -428,7 +428,25 @@ export enum ActivityType {
   SESSION_EXPIRY = "session_expiry",
   ACCOUNT_LOCKOUT = "account_lockout",
   ACCOUNT_UNLOCK = "account_unlock",
-  EXPORT_DATA = "export_data"
+  EXPORT_DATA = "export_data",
+  
+  // Data operation activities
+  CREATE = "create",
+  READ = "read",
+  UPDATE = "update",
+  DELETE = "delete",
+  VERIFY = "verify",
+  APPROVE = "approve",
+  REJECT = "reject",
+  DISBURSE = "disburse",
+  REPAY = "repay",
+  RECONCILE = "reconcile",
+  
+  // Webhook related activities
+  WEBHOOK_CREATED = "webhook_created",
+  WEBHOOK_UPDATED = "webhook_updated",
+  WEBHOOK_DELETED = "webhook_deleted",
+  WEBHOOK_TRIGGERED = "webhook_triggered"
 }
 
 export interface ActivityLog {
