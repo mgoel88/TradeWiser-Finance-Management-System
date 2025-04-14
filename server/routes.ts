@@ -640,7 +640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/co-lending-arrangements/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_ARRANGEMENTS), async (req, res) => {
+  app.get("/api/co-lending-arrangements/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLENDING_ARRANGEMENTS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -658,7 +658,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/co-lending-arrangements", ensureAuthenticated, createAuditLog("CREATE", "co_lending_arrangement"), async (req, res) => {
+  app.post("/api/co-lending-arrangements", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_COLENDING_ARRANGEMENTS), createAuditLog("CREATE", "co_lending_arrangement"), async (req, res) => {
     try {
       // Check role - only admin can create
       if (req.user.role !== "admin") {
@@ -686,7 +686,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/co-lending-arrangements/:id", ensureAuthenticated, createAuditLog("UPDATE", "co_lending_arrangement"), async (req, res) => {
+  app.patch("/api/co-lending-arrangements/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_COLENDING_ARRANGEMENTS), createAuditLog("UPDATE", "co_lending_arrangement"), async (req, res) => {
     try {
       // Check role - only admin can update
       if (req.user.role !== "admin") {
@@ -713,7 +713,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Co-Lending Participation Routes
-  app.get("/api/co-lending-participations", ensureAuthenticated, async (req, res) => {
+  app.get("/api/co-lending-participations", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLENDING_PARTICIPATIONS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -728,7 +728,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/co-lending-participations/:id", ensureAuthenticated, async (req, res) => {
+  app.get("/api/co-lending-participations/:id", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLENDING_PARTICIPATIONS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -746,7 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/loans/:loanId/co-lending-participations", ensureAuthenticated, async (req, res) => {
+  app.get("/api/loans/:loanId/co-lending-participations", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_COLENDING_PARTICIPATIONS), async (req, res) => {
     try {
       // Check role - only admin and loan officers can view
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -762,7 +762,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/co-lending-participations", ensureAuthenticated, createAuditLog("CREATE", "co_lending_participation"), async (req, res) => {
+  app.post("/api/co-lending-participations", isAuthenticated, hasPermissionMiddleware(Permission.CREATE_COLENDING_PARTICIPATIONS), createAuditLog("CREATE", "co_lending_participation"), async (req, res) => {
     try {
       // Check role - only admin and loan officers can create
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -806,7 +806,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/co-lending-participations/:id", ensureAuthenticated, createAuditLog("UPDATE", "co_lending_participation"), async (req, res) => {
+  app.patch("/api/co-lending-participations/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_COLENDING_PARTICIPATIONS), createAuditLog("UPDATE", "co_lending_participation"), async (req, res) => {
     try {
       // Check role - only admin and loan officers can update
       if (!["admin", "loan_officer"].includes(req.user.role)) {
@@ -833,7 +833,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // API endpoint for initiating partner API calls for disbursement
-  app.post("/api/co-lending-participations/:id/disburse", ensureAuthenticated, async (req, res) => {
+  app.post("/api/co-lending-participations/:id/disburse", isAuthenticated, hasPermissionMiddleware(Permission.DISBURSE_COLENDING_PARTICIPATIONS), async (req, res) => {
     try {
       // Check role - only admin can disburse
       if (req.user.role !== "admin") {
@@ -887,7 +887,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Audit Logs
-  app.get("/api/audit-logs", ensureAuthenticated, async (req, res) => {
+  app.get("/api/audit-logs", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_AUDIT_LOGS), async (req, res) => {
     try {
       // Only admin users can view audit logs
       if (req.user.role !== "admin") {
@@ -904,7 +904,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Alerts
-  app.get("/api/alerts", ensureAuthenticated, async (req, res) => {
+  app.get("/api/alerts", isAuthenticated, hasPermissionMiddleware(Permission.VIEW_ALERTS), async (req, res) => {
     try {
       const alerts = await storage.getActiveAlerts();
       res.json(alerts);
@@ -914,7 +914,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/alerts/:id", ensureAuthenticated, async (req, res) => {
+  app.patch("/api/alerts/:id", isAuthenticated, hasPermissionMiddleware(Permission.EDIT_ALERTS), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       

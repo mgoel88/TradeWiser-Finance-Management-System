@@ -88,6 +88,11 @@ export enum Permission {
   // Audit logs
   VIEW_AUDIT_LOGS = "view_audit_logs",
   
+  // Alerts
+  VIEW_ALERTS = "view_alerts",
+  CREATE_ALERTS = "create_alerts",
+  EDIT_ALERTS = "edit_alerts",
+  
   // Finance & Co-Lending
   VIEW_LENDING_PARTNERS = "view_lending_partners",
   CREATE_LENDING_PARTNERS = "create_lending_partners",
@@ -100,6 +105,7 @@ export enum Permission {
   VIEW_COLENDING_PARTICIPATIONS = "view_colending_participations",
   CREATE_COLENDING_PARTICIPATIONS = "create_colending_participations",
   EDIT_COLENDING_PARTICIPATIONS = "edit_colending_participations",
+  DISBURSE_COLENDING_PARTICIPATIONS = "disburse_colending_participations",
   
   // Settings
   VIEW_SETTINGS = "view_settings",
@@ -446,6 +452,7 @@ export enum ApiResource {
   TRANSACTIONS = "transactions",
   REPORTS = "reports",
   AUDIT_LOGS = "audit_logs",
+  ALERTS = "alerts",
   SETTINGS = "settings",
   DASHBOARD = "dashboard",
   PRICING = "pricing",
@@ -510,6 +517,12 @@ export const API_ACCESS_MAP: Record<ApiResource, Record<string, Permission | und
     PATCH: undefined, // Audit logs should not be editable
     DELETE: undefined // Audit logs should not be deletable
   },
+  [ApiResource.ALERTS]: {
+    GET: Permission.VIEW_ALERTS,
+    POST: Permission.CREATE_ALERTS,
+    PATCH: Permission.EDIT_ALERTS,
+    DELETE: undefined // Alerts should not be deletable
+  },
   [ApiResource.SETTINGS]: {
     GET: Permission.VIEW_SETTINGS,
     POST: Permission.MODIFY_SETTINGS,
@@ -544,7 +557,8 @@ export const API_ACCESS_MAP: Record<ApiResource, Record<string, Permission | und
     GET: Permission.VIEW_COLENDING_PARTICIPATIONS,
     POST: Permission.CREATE_COLENDING_PARTICIPATIONS,
     PATCH: Permission.EDIT_COLENDING_PARTICIPATIONS,
-    DELETE: undefined // Participations should not be deletable
+    DELETE: undefined, // Participations should not be deletable
+    DISBURSE: Permission.DISBURSE_COLENDING_PARTICIPATIONS
   }
 };
 
