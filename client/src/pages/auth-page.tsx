@@ -92,11 +92,9 @@ export default function AuthPage() {
         <Card className="w-full max-w-md shadow-md">
           <CardHeader className="space-y-1">
             <div className="flex justify-center mb-4">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 text-primary-800">
-                <span className="material-icons">account_balance</span>
-              </span>
+              <img src="/src/assets/wizfin-logo.svg" alt="WizFin Logo" className="h-10" />
             </div>
-            <CardTitle className="text-2xl text-center">FinLend Pro</CardTitle>
+            <CardTitle className="text-2xl text-center">WizFin</CardTitle>
             <CardDescription className="text-center">
               Secure, Scalable, RBI-Compliant Digital Lending Platform
             </CardDescription>
