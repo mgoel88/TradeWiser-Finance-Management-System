@@ -9,21 +9,44 @@ import { ApprovalWorkflowType, ApprovalStatus, ApprovalStepStatus } from "./appr
 // TABLE DEFINITIONS - All table definitions first
 // =============================================
 
-// Tenants
+// Tenants - Core of the multi-tenant system
 export const tenants = pgTable("tenants", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
-  code: text("code").notNull().unique(),
-  industry: text("industry").notNull(),
+  code: text("code").notNull().unique(), // Used in subdomain/URL path
+  industry: text("industry").notNull(), // banking, nbfc, microfinance, etc.
+  category: text("category").default("financial"), // For differentiation if we expand beyond financial
   address: text("address").notNull(),
   contactEmail: text("contact_email").notNull(),
   contactPhone: text("contact_phone").notNull(),
+  
+  // Tenant identity customization
   logoUrl: text("logo_url"),
+  faviconUrl: text("favicon_url"),
   primaryColor: text("primary_color").default("#3b82f6"),
-  active: boolean("active").default(true),
+  secondaryColor: text("secondary_color").default("#f59e0b"),
+  darkMode: boolean("dark_mode").default(false),
+  
+  // Domain management for whitelabel
+  customDomain: text("custom_domain"), // For custom domain setup
+  subdomain: text("subdomain").notNull().unique(), // tenant.saasapp.com
+  
+  // Subscription management
   subscriptionTier: text("subscription_tier").default("standard"), // standard, premium, enterprise
   subscriptionExpiresAt: timestamp("subscription_expires_at"),
-  customSettings: jsonb("custom_settings").default({}),
+  billingCycle: text("billing_cycle").default("monthly"), // monthly, quarterly, annual
+  maxUsers: integer("max_users").default(10),
+  
+  // Tenant configuration & permissions
+  allowedModules: jsonb("allowed_modules").default(["core"]), // Array of modules this tenant can access
+  featureFlags: jsonb("feature_flags").default({}), // Toggle features per tenant
+  apiAccessEnabled: boolean("api_access_enabled").default(false),
+  customSettings: jsonb("custom_settings").default({}), // For tenant-specific settings
+  dataRetentionDays: integer("data_retention_days").default(365),
+  
+  // Tenant access control
+  active: boolean("active").default(true),
+  onboardingComplete: boolean("onboarding_complete").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at")
 });
@@ -285,12 +308,97 @@ export const coLendingParticipations = pgTable("co_lending_participations", {
   updatedAt: timestamp("updated_at"),
 });
 
+// Tenant-specific custom role definitions
+export const tenantRoles = pgTable("tenant_roles", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  name: text("name").notNull(), // Role name specific to tenant
+  description: text("description"),
+  isDefault: boolean("is_default").default(false), // Is this a default role for new users
+  permissions: jsonb("permissions").default([]), // Array of permission strings
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+// Tenant-specific permission definitions
+export const tenantPermissions = pgTable("tenant_permissions", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  name: text("name").notNull(), // Permission identifier specific to tenant
+  description: text("description"),
+  category: text("category").notNull(), // Group permissions by module/category
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tenant-specific modules/features
+export const tenantModules = pgTable("tenant_modules", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  moduleName: text("module_name").notNull(), // Module identifier
+  displayName: text("display_name").notNull(),
+  description: text("description"),
+  enabled: boolean("enabled").default(true),
+  config: jsonb("config").default({}), // Module-specific configuration
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+// Tenant-specific UI customizations
+export const tenantUISettings = pgTable("tenant_ui_settings", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  settingType: text("setting_type").notNull(), // dashboard, theme, navigation, etc.
+  settingKey: text("setting_key").notNull(), // Specific setting key
+  settingValue: jsonb("setting_value").notNull(), // Value could be complex (JSON)
+  scope: text("scope").default("global"), // global, role-specific, user-specific
+  scopeId: integer("scope_id"), // ID of role or user if scope is not global
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+// Tenant API keys for integration
+export const tenantApiKeys = pgTable("tenant_api_keys", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  name: text("name").notNull(),
+  keyPrefix: text("key_prefix").notNull(), // First few chars of key for identification
+  keyHash: text("key_hash").notNull(), // Hashed API key
+  permissions: jsonb("permissions").default([]), // Specific permissions for this key
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  expiresAt: timestamp("expires_at"),
+  lastUsed: timestamp("last_used"),
+  enabled: boolean("enabled").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tenant subscription billing history
+export const tenantBilling = pgTable("tenant_billing", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  invoiceNumber: text("invoice_number").notNull().unique(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("INR"),
+  billingPeriodStart: timestamp("billing_period_start").notNull(),
+  billingPeriodEnd: timestamp("billing_period_end").notNull(),
+  dueDate: timestamp("due_date").notNull(),
+  paidDate: timestamp("paid_date"),
+  status: text("status").notNull().default("pending"), // pending, paid, overdue
+  paymentMethod: text("payment_method"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // =============================================
 // RELATIONSHIPS - All relationships after tables
 // =============================================
 
 export const tenantRelations = relations(tenants, ({ many }) => ({
   users: many(users),
+  tenantRoles: many(tenantRoles),
+  tenantPermissions: many(tenantPermissions),
+  tenantModules: many(tenantModules),
+  tenantUISettings: many(tenantUISettings),
+  tenantApiKeys: many(tenantApiKeys),
+  tenantBilling: many(tenantBilling),
 }));
 
 export const userRelations = relations(users, ({ one, many }) => ({
@@ -416,6 +524,35 @@ export const insertTenantSchema = createInsertSchema(tenants).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+});
+
+// Insert schemas for multi-tenant specific tables
+export const insertTenantRoleSchema = createInsertSchema(tenantRoles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTenantPermissionSchema = createInsertSchema(tenantPermissions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertTenantModuleSchema = createInsertSchema(tenantModules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTenantUISettingSchema = createInsertSchema(tenantUISettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTenantApiKeySchema = createInsertSchema(tenantApiKeys).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
@@ -603,6 +740,22 @@ export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries)
 export type InsertTenant = z.infer<typeof insertTenantSchema>;
 export type Tenant = typeof tenants.$inferSelect;
 
+// Tenant-specific table types
+export type InsertTenantRole = z.infer<typeof insertTenantRoleSchema>;
+export type TenantRole = typeof tenantRoles.$inferSelect;
+
+export type InsertTenantPermission = z.infer<typeof insertTenantPermissionSchema>;
+export type TenantPermission = typeof tenantPermissions.$inferSelect;
+
+export type InsertTenantModule = z.infer<typeof insertTenantModuleSchema>;
+export type TenantModule = typeof tenantModules.$inferSelect;
+
+export type InsertTenantUISetting = z.infer<typeof insertTenantUISettingSchema>;
+export type TenantUISetting = typeof tenantUISettings.$inferSelect;
+
+export type InsertTenantApiKey = z.infer<typeof insertTenantApiKeySchema>;
+export type TenantApiKey = typeof tenantApiKeys.$inferSelect;
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -653,6 +806,53 @@ export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 export type InsertWebhookDelivery = z.infer<typeof insertWebhookDeliverySchema>;
 export type WebhookDelivery = typeof webhookDeliveries.$inferSelect;
+
+// Define tenant-specific RBAC relations
+export const tenantRoleRelations = relations(tenantRoles, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [tenantRoles.tenantId],
+    references: [tenants.id],
+  }),
+}));
+
+export const tenantPermissionRelations = relations(tenantPermissions, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [tenantPermissions.tenantId],
+    references: [tenants.id],
+  }),
+}));
+
+export const tenantModuleRelations = relations(tenantModules, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [tenantModules.tenantId],
+    references: [tenants.id],
+  }),
+}));
+
+export const tenantUISettingRelations = relations(tenantUISettings, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [tenantUISettings.tenantId],
+    references: [tenants.id],
+  }),
+}));
+
+export const tenantApiKeyRelations = relations(tenantApiKeys, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [tenantApiKeys.tenantId],
+    references: [tenants.id],
+  }),
+  createdByUser: one(users, {
+    fields: [tenantApiKeys.createdBy],
+    references: [users.id],
+  }),
+}));
+
+export const tenantBillingRelations = relations(tenantBilling, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [tenantBilling.tenantId],
+    references: [tenants.id],
+  }),
+}));
 
 // Define webhook relations after all tables are defined
 export const webhookEndpointRelations = relations(webhookEndpoints, ({ one, many }) => ({
