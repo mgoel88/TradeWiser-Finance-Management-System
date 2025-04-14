@@ -1,6 +1,6 @@
 import { Router, Request, Response } from "express";
 import { z } from "zod";
-import { checkPermission, hasRole } from "../middleware/permissions";
+import { isAuthenticated, hasRequiredPermission } from "../middleware/permissions";
 import { createAuditLog } from "../services/audit-service";
 import { Permission, ActivityType, UserRole } from "@shared/identity";
 import { db } from "../db";
@@ -16,7 +16,7 @@ const router = Router();
  */
 router.post(
   "/", 
-  checkPermission([Permission.CREATE_APPROVAL_WORKFLOW]),
+  hasRequiredPermission(Permission.CREATE_APPROVAL_WORKFLOW),
   async (req: Request, res: Response) => {
     try {
       // Schema validation for request body
@@ -108,7 +108,7 @@ router.post(
  */
 router.get(
   "/", 
-  checkPermission([Permission.VIEW_APPROVAL_WORKFLOW]),
+  hasRequiredPermission(Permission.VIEW_APPROVAL_WORKFLOW),
   async (req: Request, res: Response) => {
     try {
       const status = req.query.status as string | undefined;
@@ -164,7 +164,7 @@ router.get(
  */
 router.get(
   "/:id", 
-  checkPermission([Permission.VIEW_APPROVAL_WORKFLOW]),
+  hasRequiredPermission(Permission.VIEW_APPROVAL_WORKFLOW),
   async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
@@ -205,7 +205,7 @@ router.get(
  */
 router.post(
   "/steps/:id/update", 
-  checkPermission([Permission.MANAGE_APPROVAL_WORKFLOW]),
+  hasRequiredPermission(Permission.MANAGE_APPROVAL_WORKFLOW),
   async (req: Request, res: Response) => {
     try {
       const stepId = parseInt(req.params.id);
@@ -350,11 +350,9 @@ router.post(
  */
 router.get(
   "/pending", 
+  isAuthenticated(),
   async (req: Request, res: Response) => {
     try {
-      if (!req.isAuthenticated() || !req.user) {
-        return res.status(401).json({ message: "Not authenticated" });
-      }
       
       // Find steps that require the current user's role and are pending
       const pendingSteps = await db.query.approvalSteps.findMany({

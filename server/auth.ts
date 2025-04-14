@@ -25,6 +25,8 @@ declare global {
       lastAttemptTime?: number;
       returnTo?: string;
       csrfToken?: string;
+      tenantId?: number;
+      tenantCode?: string;
     }
   }
 }
@@ -303,8 +305,21 @@ export function setupAuth(app: Express) {
       const passwordExpiryDate = new Date();
       passwordExpiryDate.setDate(passwordExpiryDate.getDate() + PASSWORD_POLICY.expiryDays);
       
+      // Check if tenant ID is provided and if it exists
+      let tenantId = validatedData.tenantId;
+      if (tenantId) {
+        const tenant = await storage.getTenant(tenantId);
+        if (!tenant) {
+          return res.status(400).json({ message: "Invalid tenant ID" });
+        }
+      } else if (req.session.tenantId) {
+        // If user is being created by an authenticated admin, use their tenant
+        tenantId = req.session.tenantId;
+      }
+      
       const user = await storage.createUser({
         ...validatedData,
+        tenantId,
         password: hashedPassword,
         status: 'active',
         passwordExpiryDate,
@@ -318,6 +333,7 @@ export function setupAuth(app: Express) {
           borrowerType: req.body.borrowerType || "Individual",
           kycStatus: "pending",
           approvalStatus: "pending",
+          tenantId: user.tenantId,
         });
       }
 
@@ -326,13 +342,22 @@ export function setupAuth(app: Express) {
         user.id,
         ActivityType.USER_CREATION,
         req,
-        { username: user.username, role: user.role },
+        { 
+          username: user.username, 
+          role: user.role,
+          tenantId: user.tenantId || null
+        },
         true
       );
 
       // Login the user
       req.login(user, (err) => {
         if (err) return next(err);
+        
+        // If user has a tenant, store tenant info in session
+        if (user.tenantId) {
+          req.session.tenantId = user.tenantId;
+        }
         
         // Remove sensitive data from response
         const { password, passwordHistory, customPermissions, ...userWithoutSensitiveData } = user;
@@ -386,12 +411,25 @@ export function setupAuth(app: Express) {
         expiresAt.setHours(expiresAt.getHours() + 8); // 8 hours
         await createUserSession(user.id, req, expiresAt);
         
+        // Get tenant information if user has a tenant
+        if (user.tenantId) {
+          const tenant = await storage.getTenant(user.tenantId);
+          if (tenant) {
+            // Store tenant information in session
+            req.session.tenantId = tenant.id;
+            req.session.tenantCode = tenant.code;
+          }
+        }
+        
         // Log successful login
         await createAuditLog(
           user.id,
           ActivityType.LOGIN,
           req,
-          { username: user.username }
+          { 
+            username: user.username,
+            tenantId: user.tenantId || null 
+          }
         );
         
         // Generate new CSRF token
