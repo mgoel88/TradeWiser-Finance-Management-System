@@ -17,7 +17,8 @@ import {
   LineChart, 
   AlertTriangle,
   RefreshCw,
-  Sliders
+  Sliders,
+  Loader2
 } from 'lucide-react';
 import { 
   AreaChart, 
@@ -32,174 +33,39 @@ import {
   Legend,
   ReferenceLine
 } from 'recharts';
-
-// Types for our analytics data
-interface PricePrediction {
-  date: string;
-  actual: number;
-  predicted: number;
-  lower: number;
-  upper: number;
-}
-
-interface ScenarioAnalysis {
-  name: string;
-  good: number;
-  base: number;
-  bad: number;
-}
-
-interface CommodityData {
-  name: string;
-  id: string;
-  currentPrice: number;
-  priceHistory: { date: string; price: number }[];
-  predictions: PricePrediction[];
-  volatility: number;
-  scenarios: ScenarioAnalysis[];
-  correlations: { name: string; value: number }[];
-}
-
-interface RiskPreference {
-  ltvLow: number;
-  ltvMedium: number;
-  ltvHigh: number;
-  volatilityThreshold: number;
-  marginFrequency: string;
-}
+import { useAnalytics, type CommodityData } from '@/hooks/use-analytics';
 
 const AdvancedAnalytics = () => {
   // State for the selected commodity
   const [selectedCommodity, setSelectedCommodity] = useState<string>("wheat");
   const [activeTab, setActiveTab] = useState<string>("price-prediction");
   
-  // Default risk preferences
-  const [riskPreferences, setRiskPreferences] = useState<RiskPreference>({
-    ltvLow: 70,
-    ltvMedium: 80,
-    ltvHigh: 85,
-    volatilityThreshold: 5,
-    marginFrequency: "weekly"
-  });
+  // Use the analytics hook to fetch data and handle mutations
+  const { 
+    commodities, 
+    riskPreferences, 
+    isLoadingCommodities,
+    isRefreshingPrediction,
+    getCommodity,
+    refreshPrediction,
+    updateRiskPreference
+  } = useAnalytics();
 
-  // Sample data for commodities 
-  const commodities: { [key: string]: CommodityData } = {
-    wheat: {
-      name: "Wheat",
-      id: "wheat",
-      currentPrice: 2450,
-      volatility: 4.2,
-      priceHistory: [
-        { date: "Apr 1", price: 2530 },
-        { date: "Apr 2", price: 2515 },
-        { date: "Apr 3", price: 2490 },
-        { date: "Apr 4", price: 2505 },
-        { date: "Apr 5", price: 2480 },
-        { date: "Apr 6", price: 2460 },
-        { date: "Apr 7", price: 2450 }
-      ],
-      predictions: [
-        { date: "Apr 8", actual: 0, predicted: 2445, lower: 2420, upper: 2470 },
-        { date: "Apr 9", actual: 0, predicted: 2435, lower: 2405, upper: 2465 },
-        { date: "Apr 10", actual: 0, predicted: 2430, lower: 2390, upper: 2470 },
-        { date: "Apr 11", actual: 0, predicted: 2425, lower: 2380, upper: 2470 },
-        { date: "Apr 12", actual: 0, predicted: 2420, lower: 2370, upper: 2470 },
-        { date: "Apr 13", actual: 0, predicted: 2415, lower: 2360, upper: 2470 },
-        { date: "Apr 14", actual: 0, predicted: 2410, lower: 2350, upper: 2470 }
-      ],
-      scenarios: [
-        { name: "Portfolio Value", good: 6500000, base: 6125000, bad: 5500000 },
-        { name: "LTV Ratio", good: 62, base: 68, bad: 76 },
-        { name: "Margin Call Risk", good: 2, base: 8, bad: 25 }
-      ],
-      correlations: [
-        { name: "Rainfall", value: -0.72 },
-        { name: "Crude Oil", value: 0.45 },
-        { name: "USD/INR", value: 0.38 },
-        { name: "MSP", value: 0.92 }
-      ]
-    },
-    rice: {
-      name: "Rice",
-      id: "rice",
-      currentPrice: 3750,
-      volatility: 2.8,
-      priceHistory: [
-        { date: "Apr 1", price: 3710 },
-        { date: "Apr 2", price: 3720 },
-        { date: "Apr 3", price: 3730 },
-        { date: "Apr 4", price: 3740 },
-        { date: "Apr 5", price: 3745 },
-        { date: "Apr 6", price: 3750 },
-        { date: "Apr 7", price: 3750 }
-      ],
-      predictions: [
-        { date: "Apr 8", actual: 0, predicted: 3755, lower: 3740, upper: 3770 },
-        { date: "Apr 9", actual: 0, predicted: 3760, lower: 3735, upper: 3785 },
-        { date: "Apr 10", actual: 0, predicted: 3765, lower: 3730, upper: 3800 },
-        { date: "Apr 11", actual: 0, predicted: 3770, lower: 3725, upper: 3815 },
-        { date: "Apr 12", actual: 0, predicted: 3775, lower: 3720, upper: 3830 },
-        { date: "Apr 13", actual: 0, predicted: 3780, lower: 3715, upper: 3845 },
-        { date: "Apr 14", actual: 0, predicted: 3785, lower: 3710, upper: 3860 }
-      ],
-      scenarios: [
-        { name: "Portfolio Value", good: 8000000, base: 7875000, bad: 7500000 },
-        { name: "LTV Ratio", good: 59, base: 64, bad: 72 },
-        { name: "Margin Call Risk", good: 1, base: 4, bad: 18 }
-      ],
-      correlations: [
-        { name: "Rainfall", value: -0.65 },
-        { name: "Crude Oil", value: 0.31 },
-        { name: "USD/INR", value: 0.42 },
-        { name: "MSP", value: 0.88 }
-      ]
-    },
-    soybean: {
-      name: "Soybean",
-      id: "soybean",
-      currentPrice: 4320,
-      volatility: 6.5,
-      priceHistory: [
-        { date: "Apr 1", price: 4520 },
-        { date: "Apr 2", price: 4480 },
-        { date: "Apr 3", price: 4450 },
-        { date: "Apr 4", price: 4400 },
-        { date: "Apr 5", price: 4380 },
-        { date: "Apr 6", price: 4340 },
-        { date: "Apr 7", price: 4320 }
-      ],
-      predictions: [
-        { date: "Apr 8", actual: 0, predicted: 4300, lower: 4250, upper: 4350 },
-        { date: "Apr 9", actual: 0, predicted: 4280, lower: 4210, upper: 4350 },
-        { date: "Apr 10", actual: 0, predicted: 4260, lower: 4170, upper: 4350 },
-        { date: "Apr 11", actual: 0, predicted: 4240, lower: 4130, upper: 4350 },
-        { date: "Apr 12", actual: 0, predicted: 4220, lower: 4090, upper: 4350 },
-        { date: "Apr 13", actual: 0, predicted: 4200, lower: 4050, upper: 4350 },
-        { date: "Apr 14", actual: 0, predicted: 4180, lower: 4010, upper: 4350 }
-      ],
-      scenarios: [
-        { name: "Portfolio Value", good: 14500000, base: 13824000, bad: 12000000 },
-        { name: "LTV Ratio", good: 65, base: 71, bad: 82 },
-        { name: "Margin Call Risk", good: 5, base: 12, bad: 35 }
-      ],
-      correlations: [
-        { name: "Rainfall", value: -0.68 },
-        { name: "Crude Oil", value: 0.52 },
-        { name: "USD/INR", value: 0.48 },
-        { name: "MSP", value: 0.85 }
-      ]
-    }
-  };
+  // Get the specific selected commodity
+  const { 
+    data: selectedCommodityData,
+    isLoading: isLoadingCommodityData
+  } = getCommodity(selectedCommodity);
 
-  const handleRiskPreferenceChange = (key: keyof RiskPreference, value: any) => {
-    setRiskPreferences({
-      ...riskPreferences,
-      [key]: value
-    });
-  };
-
-  // Get the selected commodity data
-  const selectedCommodityData = commodities[selectedCommodity];
+  // Handle loading states
+  if (isLoadingCommodities || !commodities.length || !selectedCommodityData) {
+    return (
+      <div className="flex flex-col items-center justify-center h-96">
+        <Loader2 className="h-10 w-10 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground">Loading commodity data...</p>
+      </div>
+    );
+  }
 
   // Prepare price history + prediction data
   const combinedPriceData = [

@@ -24,6 +24,12 @@ import {
   rateLimiter,
   securityHeaders
 } from './middleware/auth';
+import {
+  getCommodityData,
+  getAllCommoditiesData,
+  refreshPricePrediction,
+  calculatePortfolioRisk
+} from './analytics';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Create HTTP server
@@ -933,6 +939,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Update alert error:", error);
       res.status(500).json({ message: "Failed to update alert" });
+    }
+  });
+
+  // Advanced Analytics API Endpoints
+  app.get("/api/analytics/commodities", isAuthenticated, async (req, res) => {
+    try {
+      const commodities = getAllCommoditiesData();
+      res.json(commodities);
+    } catch (error) {
+      console.error("Commodities data error:", error);
+      res.status(500).json({ message: "Failed to fetch commodities data" });
+    }
+  });
+
+  app.get("/api/analytics/commodities/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = req.params.id;
+      const commodityData = getCommodityData(id);
+      
+      if (!commodityData) {
+        return res.status(404).json({ message: "Commodity not found" });
+      }
+      
+      res.json(commodityData);
+    } catch (error) {
+      console.error("Commodity data error:", error);
+      res.status(500).json({ message: "Failed to fetch commodity data" });
+    }
+  });
+
+  app.post("/api/analytics/commodities/:id/refresh-prediction", isAuthenticated, createAuditLog("UPDATE", "price_prediction"), async (req, res) => {
+    try {
+      const id = req.params.id;
+      const updatedData = refreshPricePrediction(id);
+      
+      if (!updatedData) {
+        return res.status(404).json({ message: "Commodity not found" });
+      }
+      
+      res.json(updatedData);
+    } catch (error) {
+      console.error("Refresh prediction error:", error);
+      res.status(500).json({ message: "Failed to refresh price prediction" });
+    }
+  });
+
+  app.post("/api/analytics/portfolio-risk", isAuthenticated, async (req, res) => {
+    try {
+      const { commodities, quantities } = req.body;
+      
+      if (!Array.isArray(commodities) || !Array.isArray(quantities) || commodities.length !== quantities.length) {
+        return res.status(400).json({ message: "Invalid request body format" });
+      }
+      
+      const riskMetrics = calculatePortfolioRisk(commodities, quantities);
+      res.json(riskMetrics);
+    } catch (error) {
+      console.error("Portfolio risk calculation error:", error);
+      res.status(500).json({ message: "Failed to calculate portfolio risk" });
     }
   });
 
