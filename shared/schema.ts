@@ -883,6 +883,34 @@ export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries)
   updatedAt: true,
 });
 
+// Insert Schemas for Payment System
+export const insertPaymentGatewaySchema = createInsertSchema(paymentGateways).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPaymentAccountSchema = createInsertSchema(paymentAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBorrowerPaymentMethodSchema = createInsertSchema(borrowerPaymentMethods).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  verifiedAt: true,
+});
+
+export const insertPaymentTransactionSchema = createInsertSchema(paymentTransactions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  callbackReceivedAt: true,
+  verifiedAt: true,
+});
+
 // =============================================
 // TYPE DEFINITIONS
 // =============================================
@@ -957,6 +985,19 @@ export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 export type InsertWebhookDelivery = z.infer<typeof insertWebhookDeliverySchema>;
 export type WebhookDelivery = typeof webhookDeliveries.$inferSelect;
+
+// Payment System Types
+export type InsertPaymentGateway = z.infer<typeof insertPaymentGatewaySchema>;
+export type PaymentGateway = typeof paymentGateways.$inferSelect;
+
+export type InsertPaymentAccount = z.infer<typeof insertPaymentAccountSchema>;
+export type PaymentAccount = typeof paymentAccounts.$inferSelect;
+
+export type InsertBorrowerPaymentMethod = z.infer<typeof insertBorrowerPaymentMethodSchema>;
+export type BorrowerPaymentMethod = typeof borrowerPaymentMethods.$inferSelect;
+
+export type InsertPaymentTransaction = z.infer<typeof insertPaymentTransactionSchema>;
+export type PaymentTransaction = typeof paymentTransactions.$inferSelect;
 
 // Define tenant-specific RBAC relations
 export const tenantRoleRelations = relations(tenantRoles, ({ one, many }) => ({
