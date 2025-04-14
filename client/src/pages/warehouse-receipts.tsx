@@ -20,7 +20,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -37,12 +36,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { 
-  Tooltip, 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Search, 
@@ -59,12 +52,10 @@ import {
   Cloud,
   FileText,
   Upload,
-  RefreshCw,
   Camera,
   Scan,
   CheckCircle2,
   BarChart4,
-  Calendar,
   ArrowUpDown,
   Clock
 } from 'lucide-react';

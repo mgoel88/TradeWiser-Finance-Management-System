@@ -10,7 +10,7 @@ import LoanManagement from "@/pages/loan-management";
 import CollateralManagement from "@/pages/collateral-management";
 import Pricing from "@/pages/pricing";
 import Borrowers from "@/pages/borrowers";
-import WarehouseReceipts from "@/pages/warehouse-receipts";
+import WarehouseReceipts from "@/pages/warehouse-receipts-new";
 import Disbursements from "@/pages/disbursements";
 import Repayments from "@/pages/repayments";
 import Reports from "@/pages/reports";

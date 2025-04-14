@@ -5,10 +5,12 @@ import { AlertTriangle } from "lucide-react";
 
 // Define the role levels for access control
 const roleHierarchy = {
-  admin: 4,       // Highest access level
+  admin: 6,             // Highest access level
+  compliance_officer: 5,
+  treasury: 4,
   underwriter: 3, 
   loan_officer: 2,
-  borrower: 1     // Lowest access level
+  borrower: 1           // Lowest access level
 };
 
 type UserRole = keyof typeof roleHierarchy;
