@@ -38,9 +38,23 @@ export async function loadTenantContext(req: Request, res: Response, next: NextF
         }
       }
       
-      // Load tenant modules configuration
-      const tenantModules = await storage.getTenantModules(tenant.id);
-      (req as any).tenantModules = tenantModules;
+      // Load tenant modules configuration if the feature is available
+      try {
+        const tenantModules = await storage.getTenantModules(tenant.id);
+        (req as any).tenantModules = tenantModules;
+      } catch (moduleError) {
+        // If tenant_modules table doesn't exist yet, use modules from tenant.allowedModules
+        console.log('Tenant modules table not found, using allowedModules from tenant');
+        if (tenant.allowedModules && Array.isArray(tenant.allowedModules)) {
+          (req as any).tenantModules = tenant.allowedModules.map(moduleName => ({
+            moduleName,
+            displayName: moduleName.charAt(0).toUpperCase() + moduleName.slice(1),
+            enabled: true
+          }));
+        } else {
+          (req as any).tenantModules = []; // Default to empty array if no modules defined
+        }
+      }
     }
   } catch (error) {
     console.error('Error loading tenant context:', error);
