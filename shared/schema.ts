@@ -82,6 +82,13 @@ export const warehouseReceipts = pgTable("warehouse_receipts", {
   verifiedAt: timestamp("verified_at"),
   verifiedBy: integer("verified_by").references(() => users.id),
   verificationMethod: text("verification_method"), // physical, blockchain, qr_code, etc.
+  
+  // Blockchain verification fields
+  blockchainVerified: boolean("blockchain_verified").default(false),
+  blockchainVerificationDate: timestamp("blockchain_verification_date"),
+  blockchainTransactionHash: text("blockchain_transaction_hash"),
+  blockchainNetworkId: text("blockchain_network_id"),
+  
   createdAt: timestamp("created_at").defaultNow(),
   qualityParameters: json("quality_parameters"),
 });
