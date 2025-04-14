@@ -1,55 +1,100 @@
 import { Request, Response, NextFunction } from "express";
-import { UserRole, Permission } from "@shared/identity";
+import { Permission, hasPermission } from "@shared/identity";
+import { createAuditLog } from "../services/audit-service";
+import { ActivityType } from "@shared/identity";
 
 /**
- * Middleware to check if user has specific roles
- * @param roles Array of authorized roles
- * @returns Middleware function
+ * Middleware to check if user has the required permission
+ * @param requiredPermissions Array of permissions, any of which grants access
+ * @returns Express middleware function
  */
-export function hasRole(roles: UserRole[]) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Not authenticated" });
-    }
+export function hasPermission(requiredPermissions: Permission[]) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
 
-    const userRole = req.user?.role as UserRole;
-    
-    if (!roles.includes(userRole) && userRole !== UserRole.ADMIN) {
-      return res.status(403).json({ message: "Insufficient permissions" });
+      const user = req.user;
+      const hasAccess = requiredPermissions.some(permission => 
+        hasPermission(user.role, permission, user.permissions)
+      );
+
+      if (!hasAccess) {
+        // Create audit log for failed permission check
+        await createAuditLog({
+          userId: user.id,
+          activity: ActivityType.PERMISSION_OVERRIDE,
+          entityType: "permission",
+          entityId: "access_denied",
+          details: {
+            requiredPermissions,
+            route: req.originalUrl,
+            method: req.method,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get("user-agent"),
+          success: false,
+        });
+
+        return res.status(403).json({ 
+          message: "Insufficient permissions",
+          requiredPermissions,
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Error in permission middleware:", error);
+      res.status(500).json({ message: "Internal server error" });
     }
-    
-    next();
   };
 }
 
 /**
- * Middleware to check if user has specific permissions
- * @param requiredPermissions Array of required permissions
- * @returns Middleware function
+ * Middleware to check if user has one of the required roles
+ * @param requiredRoles Array of roles, any of which grants access
+ * @returns Express middleware function
  */
-export function hasPermission(requiredPermissions: Permission[]) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Not authenticated" });
-    }
+export function hasRole(requiredRoles: string[]) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.isAuthenticated() || !req.user) {
+        return res.status(401).json({ message: "Not authenticated" });
+      }
 
-    // Admin has all permissions by default
-    if (req.user?.role === UserRole.ADMIN) {
-      return next();
-    }
+      const user = req.user;
+      const hasAccess = requiredRoles.includes(user.role);
 
-    // If user has custom permissions, check those
-    const userPermissions = req.user?.customPermissions as Permission[] || [];
-    
-    // Check if user has all required permissions
-    const hasAllPermissions = requiredPermissions.every(permission => 
-      userPermissions.includes(permission)
-    );
-    
-    if (!hasAllPermissions) {
-      return res.status(403).json({ message: "Insufficient permissions" });
+      if (!hasAccess) {
+        // Create audit log for failed role check
+        await createAuditLog({
+          userId: user.id,
+          activity: ActivityType.PERMISSION_OVERRIDE,
+          entityType: "role",
+          entityId: "access_denied",
+          details: {
+            requiredRoles,
+            userRole: user.role,
+            route: req.originalUrl,
+            method: req.method,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get("user-agent"),
+          success: false,
+        });
+
+        return res.status(403).json({ 
+          message: "Insufficient role",
+          requiredRoles,
+          currentRole: user.role,
+        });
+      }
+
+      next();
+    } catch (error) {
+      console.error("Error in role middleware:", error);
+      res.status(500).json({ message: "Internal server error" });
     }
-    
-    next();
   };
 }

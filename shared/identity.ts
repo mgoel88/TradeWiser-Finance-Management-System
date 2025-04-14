@@ -122,7 +122,12 @@ export enum Permission {
   MODIFY_COMPLIANCE_SETTINGS = "modify_compliance_settings",
   OVERRIDE_COMPLIANCE_CHECKS = "override_compliance_checks",
   VIEW_REGULATORY_REPORTS = "view_regulatory_reports",
-  GENERATE_REGULATORY_REPORTS = "generate_regulatory_reports"
+  GENERATE_REGULATORY_REPORTS = "generate_regulatory_reports",
+  
+  // Approval workflow permissions
+  VIEW_APPROVAL_WORKFLOW = "view_approval_workflow",
+  CREATE_APPROVAL_WORKFLOW = "create_approval_workflow",
+  MANAGE_APPROVAL_WORKFLOW = "manage_approval_workflow"
 }
 
 // Role to Permission mapping
@@ -164,6 +169,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.CREATE_CREDIT_LINES,
     Permission.CREATE_REPORTS,
     Permission.EXPORT_REPORTS,
+    Permission.VIEW_APPROVAL_WORKFLOW,
   ],
   
   [UserRole.AUDITOR]: [
@@ -224,6 +230,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.EDIT_COLENDING_ARRANGEMENTS,
     Permission.OVERRIDE_COMPLIANCE_CHECKS,
     Permission.VIEW_REGULATORY_REPORTS,
+    Permission.CREATE_APPROVAL_WORKFLOW,
+    Permission.MANAGE_APPROVAL_WORKFLOW,
   ],
   
   [UserRole.BOARD_MEMBER]: [
