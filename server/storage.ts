@@ -599,22 +599,62 @@ export class DatabaseStorage implements IStorage {
     return role;
   }
   
-  async createTenantRole(insertRole: InsertTenantRole): Promise<TenantRole> {
+  async getTenantRoleByName(tenantId: number, name: string): Promise<TenantRole | undefined> {
+    const [role] = await db.select().from(tenantRoles)
+      .where(and(
+        eq(tenantRoles.tenantId, tenantId),
+        eq(tenantRoles.name, name)
+      ));
+    return role;
+  }
+  
+  async createTenantRole(data: InsertTenantRole): Promise<TenantRole> {
     const [role] = await db
       .insert(tenantRoles)
-      .values(insertRole)
+      .values(data)
       .returning();
     return role;
   }
   
   async updateTenantRole(id: number, data: Partial<TenantRole>): Promise<TenantRole | undefined> {
-    const [role] = await db
-      .update(tenantRoles)
-      .set(data)
-      .where(eq(tenantRoles.id, id))
-      .returning();
+    try {
+      const [updated] = await db
+        .update(tenantRoles)
+        .set({
+          ...data,
+          updatedAt: new Date()
+        })
+        .where(eq(tenantRoles.id, id))
+        .returning();
+      return updated;
+    } catch (error) {
+      console.error('Error updating tenant role:', error);
+      return undefined;
+    }
+  }
+  
+  async deleteTenantRole(id: number): Promise<boolean> {
+    try {
+      await db
+        .delete(tenantRoles)
+        .where(eq(tenantRoles.id, id));
+      return true;
+    } catch (error) {
+      console.error('Error deleting tenant role:', error);
+      return false;
+    }
+  }
+  
+  async getDefaultTenantRole(tenantId: number): Promise<TenantRole | undefined> {
+    const [role] = await db.select().from(tenantRoles)
+      .where(and(
+        eq(tenantRoles.tenantId, tenantId),
+        eq(tenantRoles.isDefault, true)
+      ));
     return role;
   }
+  
+
   
   // Tenant Permission Management
   async getTenantPermissions(tenantId: number): Promise<TenantPermission[]> {

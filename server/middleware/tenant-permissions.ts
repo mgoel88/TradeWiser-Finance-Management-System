@@ -127,9 +127,18 @@ export function hasTenantPermission(permissions: string[]) {
       
       if (!userRole) {
         // Fall back to checking custom permissions
-        const customPermissions = req.user.customPermissions 
-          ? JSON.parse(req.user.customPermissions) 
-          : [];
+        let customPermissions: string[] = [];
+        if (req.user.customPermissions) {
+          try {
+            customPermissions = typeof req.user.customPermissions === 'string'
+              ? JSON.parse(req.user.customPermissions)
+              : (Array.isArray(req.user.customPermissions) 
+                  ? req.user.customPermissions 
+                  : []);
+          } catch (e) {
+            console.error('Error parsing custom permissions:', e);
+          }
+        }
           
         const hasCustomPermission = permissions.some(permission => 
           customPermissions.includes(permission)
