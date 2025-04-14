@@ -1,5 +1,5 @@
-import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts, lendingPartners, coLendingArrangements, coLendingParticipations, tenants } from "@shared/schema";
-import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert, type LendingPartner, type InsertLendingPartner, type CoLendingArrangement, type InsertCoLendingArrangement, type CoLendingParticipation, type InsertCoLendingParticipation, type Tenant, type InsertTenant } from "@shared/schema";
+import { users, borrowers, warehouseReceipts, commodityPrices, creditLines, loans, loanCollaterals, transactions, interestCalculations, auditLogs, alerts, lendingPartners, coLendingArrangements, coLendingParticipations, tenants, tenantRoles, tenantPermissions, tenantModules, tenantUISettings, tenantApiKeys } from "@shared/schema";
+import { type User, type InsertUser, type Borrower, type InsertBorrower, type WarehouseReceipt, type InsertWarehouseReceipt, type CommodityPrice, type InsertCommodityPrice, type CreditLine, type InsertCreditLine, type Loan, type InsertLoan, type LoanCollateral, type InsertLoanCollateral, type Transaction, type InsertTransaction, type InterestCalculation, type InsertInterestCalculation, type AuditLog, type InsertAuditLog, type Alert, type InsertAlert, type LendingPartner, type InsertLendingPartner, type CoLendingArrangement, type InsertCoLendingArrangement, type CoLendingParticipation, type InsertCoLendingParticipation, type Tenant, type InsertTenant, type TenantRole, type InsertTenantRole, type TenantPermission, type InsertTenantPermission, type TenantModule, type InsertTenantModule, type TenantUISetting, type InsertTenantUISetting, type TenantApiKey, type InsertTenantApiKey } from "@shared/schema";
 import { db, pool } from "./db";
 import { eq, and, desc, gte, lte } from "drizzle-orm";
 import * as expressSession from "express-session";
@@ -51,6 +51,23 @@ export interface IStorage {
   getAllTenants(): Promise<Tenant[]>;
   createTenant(tenant: InsertTenant): Promise<Tenant>;
   updateTenant(id: number, data: Partial<Tenant>): Promise<Tenant | undefined>;
+  
+  // Tenant Modules Management
+  getTenantModules(tenantId: number): Promise<TenantModule[]>;
+  getTenantModule(id: number): Promise<TenantModule | undefined>;
+  createTenantModule(module: InsertTenantModule): Promise<TenantModule>;
+  updateTenantModule(id: number, data: Partial<TenantModule>): Promise<TenantModule | undefined>;
+  
+  // Tenant Roles Management
+  getTenantRoles(tenantId: number): Promise<TenantRole[]>;
+  getTenantRole(id: number): Promise<TenantRole | undefined>;
+  createTenantRole(role: InsertTenantRole): Promise<TenantRole>;
+  updateTenantRole(id: number, data: Partial<TenantRole>): Promise<TenantRole | undefined>;
+  
+  // Tenant Permissions Management
+  getTenantPermissions(tenantId: number): Promise<TenantPermission[]>;
+  getTenantPermission(id: number): Promise<TenantPermission | undefined>;
+  createTenantPermission(permission: InsertTenantPermission): Promise<TenantPermission>;
   
   // User Management
   getUser(id: number): Promise<User | undefined>;
@@ -184,6 +201,84 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tenants.id, id))
       .returning();
     return tenant;
+  }
+  
+  // Tenant Module Management
+  async getTenantModules(tenantId: number): Promise<TenantModule[]> {
+    return await db.select().from(tenantModules)
+      .where(eq(tenantModules.tenantId, tenantId));
+  }
+  
+  async getTenantModule(id: number): Promise<TenantModule | undefined> {
+    const [module] = await db.select().from(tenantModules)
+      .where(eq(tenantModules.id, id));
+    return module;
+  }
+  
+  async createTenantModule(insertModule: InsertTenantModule): Promise<TenantModule> {
+    const [module] = await db
+      .insert(tenantModules)
+      .values(insertModule)
+      .returning();
+    return module;
+  }
+  
+  async updateTenantModule(id: number, data: Partial<TenantModule>): Promise<TenantModule | undefined> {
+    const [module] = await db
+      .update(tenantModules)
+      .set(data)
+      .where(eq(tenantModules.id, id))
+      .returning();
+    return module;
+  }
+  
+  // Tenant Role Management
+  async getTenantRoles(tenantId: number): Promise<TenantRole[]> {
+    return await db.select().from(tenantRoles)
+      .where(eq(tenantRoles.tenantId, tenantId));
+  }
+  
+  async getTenantRole(id: number): Promise<TenantRole | undefined> {
+    const [role] = await db.select().from(tenantRoles)
+      .where(eq(tenantRoles.id, id));
+    return role;
+  }
+  
+  async createTenantRole(insertRole: InsertTenantRole): Promise<TenantRole> {
+    const [role] = await db
+      .insert(tenantRoles)
+      .values(insertRole)
+      .returning();
+    return role;
+  }
+  
+  async updateTenantRole(id: number, data: Partial<TenantRole>): Promise<TenantRole | undefined> {
+    const [role] = await db
+      .update(tenantRoles)
+      .set(data)
+      .where(eq(tenantRoles.id, id))
+      .returning();
+    return role;
+  }
+  
+  // Tenant Permission Management
+  async getTenantPermissions(tenantId: number): Promise<TenantPermission[]> {
+    return await db.select().from(tenantPermissions)
+      .where(eq(tenantPermissions.tenantId, tenantId));
+  }
+  
+  async getTenantPermission(id: number): Promise<TenantPermission | undefined> {
+    const [permission] = await db.select().from(tenantPermissions)
+      .where(eq(tenantPermissions.id, id));
+    return permission;
+  }
+  
+  async createTenantPermission(insertPermission: InsertTenantPermission): Promise<TenantPermission> {
+    const [permission] = await db
+      .insert(tenantPermissions)
+      .values(insertPermission)
+      .returning();
+    return permission;
   }
 
   // User Session Management
