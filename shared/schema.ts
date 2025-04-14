@@ -3,6 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
 import { UserRole, Permission } from "./identity";
+import { ApprovalWorkflowType, ApprovalStatus, ApprovalStepStatus } from "./approval-workflow";
 
 // =============================================
 // TABLE DEFINITIONS - All table definitions first
@@ -636,5 +637,57 @@ export const webhookDeliveryRelations = relations(webhookDeliveries, ({ one }) =
   event: one(webhookEvents, {
     fields: [webhookDeliveries.webhookEventId],
     references: [webhookEvents.id],
+  }),
+}));
+
+// Approval Workflow Tables
+export const approvalWorkflows = pgTable("approval_workflows", {
+  id: serial("id").primaryKey(),
+  workflowType: text("workflow_type").notNull(), // Matches ApprovalWorkflowType enum
+  entityType: text("entity_type").notNull(), // loan, transaction, warehouse_receipt, etc.
+  entityId: integer("entity_id").notNull(),
+  requestAmount: decimal("request_amount", { precision: 12, scale: 2 }),
+  status: text("status").notNull().default("pending"), // Matches ApprovalStatus enum
+  initiatedBy: integer("initiated_by").notNull().references(() => users.id),
+  initiatedAt: timestamp("initiated_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  expiresAt: timestamp("expires_at"),
+  comments: text("comments"),
+  biometricVerificationId: text("biometric_verification_id"),
+  blockchainVerificationHash: text("blockchain_verification_hash"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+export const approvalSteps = pgTable("approval_steps", {
+  id: serial("id").primaryKey(),
+  workflowId: integer("workflow_id").notNull().references(() => approvalWorkflows.id),
+  approverRole: text("approver_role").notNull(), // Matches ApproverRole enum
+  approverUserId: integer("approver_user_id").references(() => users.id),
+  status: text("status").notNull().default("pending"), // Matches ApprovalStepStatus enum
+  comments: text("comments"),
+  actionAt: timestamp("action_at"),
+  order: integer("order").notNull(),
+  isRequired: boolean("is_required").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Approval Workflow Relations
+export const approvalWorkflowRelations = relations(approvalWorkflows, ({ one, many }) => ({
+  initiator: one(users, {
+    fields: [approvalWorkflows.initiatedBy],
+    references: [users.id],
+  }),
+  steps: many(approvalSteps),
+}));
+
+export const approvalStepRelations = relations(approvalSteps, ({ one }) => ({
+  workflow: one(approvalWorkflows, {
+    fields: [approvalSteps.workflowId],
+    references: [approvalWorkflows.id],
+  }),
+  approver: one(users, {
+    fields: [approvalSteps.approverUserId],
+    references: [users.id],
   }),
 }));
