@@ -413,6 +413,32 @@ export default function LoanApplicationForm() {
               <li>You consent to lien marking on these warehouse receipts if the loan is approved</li>
             </ul>
           </div>
+          
+          <div className="mt-6 border-t pt-4">
+            <FormField
+              control={form.control}
+              name="termsAccepted"
+              render={({ field }) => (
+                <FormItem className="flex items-start space-x-3 space-y-0">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <div className="space-y-1 leading-none">
+                    <FormLabel>
+                      I accept the terms and conditions for warehouse receipt financing
+                    </FormLabel>
+                    <FormDescription>
+                      By checking this box, you agree to our lending terms, processing fees,
+                      and collateral lien conditions. <Button variant="link" className="p-0">View Terms</Button>
+                    </FormDescription>
+                  </div>
+                </FormItem>
+              )}
+            />
+          </div>
         </div>
       </CardFooter>
     </Card>

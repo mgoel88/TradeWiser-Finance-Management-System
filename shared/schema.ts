@@ -378,6 +378,42 @@ export const insertBorrowerSchema = createInsertSchema(borrowers).omit({
   id: true,
 });
 
+// Lending Configuration Tables
+export const lendingConfigurations = pgTable("lending_configurations", {
+  id: serial("id").primaryKey(),
+  configName: text("config_name").notNull(),
+  configType: text("config_type").notNull(), // interest_rate, ltv_ratio, tenure_limits
+  effectiveFrom: timestamp("effective_from").notNull(),
+  effectiveTo: timestamp("effective_to"),
+  isActive: boolean("is_active").default(true),
+  configParameters: jsonb("config_parameters"),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at")
+});
+
+// Terms and Conditions
+export const termsAndConditions = pgTable("terms_and_conditions", {
+  id: serial("id").primaryKey(),
+  version: text("version").notNull(),
+  effectiveFrom: timestamp("effective_from").notNull(),
+  content: text("content").notNull(),
+  status: text("status").notNull().default("draft"), // draft, active, archived
+  createdBy: integer("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow()
+});
+
+// User Terms Acceptance
+export const userTermsAcceptance = pgTable("user_terms_acceptance", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  termsId: integer("terms_id").notNull().references(() => termsAndConditions.id),
+  acceptedAt: timestamp("accepted_at").defaultNow(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent")
+});
+
+
 export const insertWarehouseReceiptSchema = createInsertSchema(warehouseReceipts).omit({
   id: true,
   createdAt: true,
