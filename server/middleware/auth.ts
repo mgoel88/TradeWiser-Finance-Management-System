@@ -38,23 +38,43 @@ export function hasRole(role: UserRole) {
 }
 
 /**
- * Middleware to check if user has a specific permission
+ * Middleware to check if user has a specific permission or one of multiple permissions
  */
-export function hasPermissionMiddleware(permission: Permission) {
+export function hasPermissionMiddleware(permissionOrPermissions: Permission | Permission[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Not authenticated" });
     }
     
-    // Parse custom permissions if available
-    const customPermissions = req.user.customPermissions 
-      ? JSON.parse(req.user.customPermissions) 
-      : [];
+    if (req.user.role === UserRole.ADMIN) {
+      return next(); // Admin has all permissions
+    }
+
+    // Convert single permission to array for consistent handling
+    const permissions = Array.isArray(permissionOrPermissions) 
+      ? permissionOrPermissions 
+      : [permissionOrPermissions];
     
-    if (
-      hasPermission(req.user.role as UserRole, permission, customPermissions) ||
-      req.user.role === UserRole.ADMIN
-    ) {
+    // Parse custom permissions if available
+    let customPermissions: string[] = [];
+    try {
+      if (req.user.customPermissions) {
+        if (typeof req.user.customPermissions === 'string') {
+          customPermissions = JSON.parse(req.user.customPermissions);
+        } else if (Array.isArray(req.user.customPermissions)) {
+          customPermissions = req.user.customPermissions;
+        }
+      }
+    } catch (e) {
+      console.error('Error parsing custom permissions:', e);
+    }
+    
+    // Check if user has ANY of the required permissions
+    const hasRequiredPermission = permissions.some(permission => 
+      hasPermission(req.user.role as UserRole, permission, customPermissions)
+    );
+    
+    if (hasRequiredPermission) {
       return next();
     }
     
@@ -65,7 +85,7 @@ export function hasPermissionMiddleware(permission: Permission) {
       entityType: "permission",
       entityId: null,
       details: { 
-        permission,
+        requiredPermissions: permissions,
         requestedUrl: req.originalUrl,
         method: req.method
       },
@@ -74,7 +94,7 @@ export function hasPermissionMiddleware(permission: Permission) {
     
     res.status(403).json({ 
       message: "Insufficient privileges", 
-      requiredPermission: permission 
+      requiredPermissions: permissions 
     });
   };
 }

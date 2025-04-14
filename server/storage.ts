@@ -61,8 +61,11 @@ export interface IStorage {
   // Tenant Roles Management
   getTenantRoles(tenantId: number): Promise<TenantRole[]>;
   getTenantRole(id: number): Promise<TenantRole | undefined>;
+  getTenantRoleByName(tenantId: number, name: string): Promise<TenantRole | undefined>;
   createTenantRole(role: InsertTenantRole): Promise<TenantRole>;
   updateTenantRole(id: number, data: Partial<TenantRole>): Promise<TenantRole | undefined>;
+  deleteTenantRole(id: number): Promise<boolean>;
+  getDefaultTenantRole(tenantId: number): Promise<TenantRole | undefined>;
   
   // Tenant Permissions Management
   getTenantPermissions(tenantId: number): Promise<TenantPermission[]>;
@@ -646,12 +649,19 @@ export class DatabaseStorage implements IStorage {
   }
   
   async getDefaultTenantRole(tenantId: number): Promise<TenantRole | undefined> {
-    const [role] = await db.select().from(tenantRoles)
-      .where(and(
-        eq(tenantRoles.tenantId, tenantId),
-        eq(tenantRoles.isDefault, true)
-      ));
-    return role;
+    try {
+      const [role] = await db
+        .select()
+        .from(tenantRoles)
+        .where(and(
+          eq(tenantRoles.tenantId, tenantId),
+          eq(tenantRoles.isDefault, true)
+        ));
+      return role;
+    } catch (error) {
+      console.error('Error getting default tenant role:', error);
+      return undefined;
+    }
   }
   
 

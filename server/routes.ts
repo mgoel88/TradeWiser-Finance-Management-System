@@ -42,6 +42,192 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register the standardized API routes (v1)
   registerApiRoutes(app);
   
+  // Tenant roles management endpoints
+  app.get('/api/tenant-roles', isAuthenticated, hasPermissionMiddleware([Permission.VIEW_TENANT_ROLES]), async (req, res) => {
+    try {
+      if (!req.user.tenantId) {
+        return res.status(403).json({ message: 'No tenant association found' });
+      }
+      
+      const roles = await storage.getTenantRoles(req.user.tenantId);
+      res.json(roles);
+    } catch (error) {
+      console.error('Error fetching tenant roles:', error);
+      res.status(500).json({ message: 'Error fetching tenant roles' });
+    }
+  });
+  
+  app.get('/api/tenant-roles/:id', isAuthenticated, hasPermissionMiddleware([Permission.VIEW_TENANT_ROLES]), async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      if (isNaN(roleId)) {
+        return res.status(400).json({ message: 'Invalid role ID' });
+      }
+      
+      const role = await storage.getTenantRole(roleId);
+      
+      if (!role) {
+        return res.status(404).json({ message: 'Role not found' });
+      }
+      
+      if (role.tenantId !== req.user.tenantId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'You do not have access to this role' });
+      }
+      
+      res.json(role);
+    } catch (error) {
+      console.error('Error fetching tenant role:', error);
+      res.status(500).json({ message: 'Error fetching tenant role' });
+    }
+  });
+  
+  app.post('/api/tenant-roles', isAuthenticated, hasPermissionMiddleware([Permission.MANAGE_ROLES]), async (req, res) => {
+    try {
+      if (!req.user.tenantId) {
+        return res.status(403).json({ message: 'No tenant association found' });
+      }
+      
+      const { name, displayName, description, permissions, isDefault } = req.body;
+      
+      if (!name || !displayName) {
+        return res.status(400).json({ message: 'Name and display name are required' });
+      }
+      
+      // Check if role with same name already exists
+      const existingRole = await storage.getTenantRoleByName(req.user.tenantId, name);
+      if (existingRole) {
+        return res.status(409).json({ message: 'Role with that name already exists' });
+      }
+      
+      const newRole = await storage.createTenantRole({
+        tenantId: req.user.tenantId,
+        name,
+        displayName,
+        description,
+        permissions: permissions || [],
+        isDefault: isDefault || false
+      });
+      
+      // Create audit log
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: ActivityType.CREATE,
+        entityType: ApiResource.TENANT_ROLE,
+        entityId: newRole.id,
+        details: { role: newRole },
+        ipAddress: req.ip
+      });
+      
+      res.status(201).json(newRole);
+    } catch (error) {
+      console.error('Error creating tenant role:', error);
+      res.status(500).json({ message: 'Error creating tenant role' });
+    }
+  });
+  
+  app.put('/api/tenant-roles/:id', isAuthenticated, hasPermissionMiddleware([Permission.MANAGE_ROLES]), async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      if (isNaN(roleId)) {
+        return res.status(400).json({ message: 'Invalid role ID' });
+      }
+      
+      const role = await storage.getTenantRole(roleId);
+      
+      if (!role) {
+        return res.status(404).json({ message: 'Role not found' });
+      }
+      
+      if (role.tenantId !== req.user.tenantId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'You do not have access to this role' });
+      }
+      
+      const { name, displayName, description, permissions, isDefault } = req.body;
+      
+      // If changing the name, check if the new name already exists
+      if (name && name !== role.name) {
+        const existingRole = await storage.getTenantRoleByName(req.user.tenantId, name);
+        if (existingRole && existingRole.id !== roleId) {
+          return res.status(409).json({ message: 'Role with that name already exists' });
+        }
+      }
+      
+      const updatedRole = await storage.updateTenantRole(roleId, {
+        name: name || role.name,
+        displayName: displayName || role.displayName,
+        description: description !== undefined ? description : role.description,
+        permissions: permissions || role.permissions,
+        isDefault: isDefault !== undefined ? isDefault : role.isDefault,
+        updatedAt: new Date()
+      });
+      
+      // Create audit log
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: ActivityType.UPDATE,
+        entityType: ApiResource.TENANT_ROLE,
+        entityId: roleId,
+        details: { before: role, after: updatedRole },
+        ipAddress: req.ip
+      });
+      
+      res.json(updatedRole);
+    } catch (error) {
+      console.error('Error updating tenant role:', error);
+      res.status(500).json({ message: 'Error updating tenant role' });
+    }
+  });
+  
+  app.delete('/api/tenant-roles/:id', isAuthenticated, hasPermissionMiddleware([Permission.MANAGE_ROLES]), async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      if (isNaN(roleId)) {
+        return res.status(400).json({ message: 'Invalid role ID' });
+      }
+      
+      const role = await storage.getTenantRole(roleId);
+      
+      if (!role) {
+        return res.status(404).json({ message: 'Role not found' });
+      }
+      
+      if (role.tenantId !== req.user.tenantId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'You do not have access to this role' });
+      }
+      
+      // Check if any users are currently using this role
+      const usersWithRole = await storage.getUsersByRole(role.name);
+      if (usersWithRole.length > 0) {
+        return res.status(409).json({ 
+          message: 'Cannot delete role as it is assigned to users',
+          affectedUsers: usersWithRole.map(u => ({ id: u.id, username: u.username }))
+        });
+      }
+      
+      // Delete the role
+      const success = await storage.deleteTenantRole(roleId);
+      
+      if (!success) {
+        return res.status(500).json({ message: 'Failed to delete role' });
+      }
+      
+      // Create audit log
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: ActivityType.DELETE,
+        entityType: ApiResource.TENANT_ROLE,
+        entityId: roleId,
+        details: { deletedRole: role },
+        ipAddress: req.ip
+      });
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error('Error deleting tenant role:', error);
+      res.status(500).json({ message: 'Error deleting tenant role' });
+    }
+  });
+  
   // Set up WebSocket server for real-time alerts
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   

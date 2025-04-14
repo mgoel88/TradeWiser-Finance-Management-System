@@ -118,6 +118,10 @@ export enum Permission {
   MANAGE_SYSTEM = "manage_system",
   CONFIG_INTEGRATIONS = "config_integrations",
   
+  // Multi-tenant permissions
+  VIEW_TENANT_ROLES = "view_tenant_roles",
+  MANAGE_ROLES = "manage_roles",
+  
   // RBI compliance specific
   MODIFY_COMPLIANCE_SETTINGS = "modify_compliance_settings",
   OVERRIDE_COMPLIANCE_CHECKS = "override_compliance_checks",
@@ -484,11 +488,32 @@ export enum ApiResource {
   PRICING = "pricing",
   LENDING_PARTNERS = "lending_partners",
   COLENDING_ARRANGEMENTS = "colending_arrangements",
-  COLENDING_PARTICIPATIONS = "colending_participations"
+  COLENDING_PARTICIPATIONS = "colending_participations",
+  TENANT_ROLE = "tenant_role",
+  TENANT_MODULE = "tenant_module",
+  TENANT_PERMISSION = "tenant_permission"
 }
 
 // Map permissions to API resources and methods
 export const API_ACCESS_MAP: Record<ApiResource, Record<string, Permission | undefined>> = {
+  [ApiResource.TENANT_ROLE]: {
+    GET: Permission.VIEW_TENANT_ROLES,
+    POST: Permission.MANAGE_ROLES,
+    PATCH: Permission.MANAGE_ROLES,
+    DELETE: Permission.MANAGE_ROLES
+  },
+  [ApiResource.TENANT_MODULE]: {
+    GET: Permission.VIEW_SETTINGS,
+    POST: Permission.MANAGE_SYSTEM,
+    PATCH: Permission.MANAGE_SYSTEM,
+    DELETE: undefined
+  },
+  [ApiResource.TENANT_PERMISSION]: {
+    GET: Permission.VIEW_SETTINGS,
+    POST: Permission.MANAGE_SYSTEM,
+    PATCH: Permission.MANAGE_SYSTEM,
+    DELETE: undefined
+  },
   [ApiResource.USERS]: {
     GET: Permission.VIEW_USERS,
     POST: Permission.CREATE_USERS,
