@@ -45,12 +45,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Tenant roles management endpoints
   app.get('/api/tenant-roles', isAuthenticated, hasPermissionMiddleware([Permission.VIEW_TENANT_ROLES]), async (req, res) => {
     try {
-      if (!req.user.tenantId) {
+      if (!req.user?.tenantId) {
         return res.status(403).json({ message: 'No tenant association found' });
       }
       
+      // Check if there's a permission query parameter to filter roles by permission
+      const permissionFilter = req.query.permission as string;
+      
       const roles = await storage.getTenantRoles(req.user.tenantId);
-      res.json(roles);
+      
+      if (permissionFilter) {
+        // Filter roles that have the specified permission
+        const filteredRoles = roles.filter(role => {
+          // If permissions is an array of strings
+          if (Array.isArray(role.permissions)) {
+            return role.permissions.includes(permissionFilter);
+          } 
+          // If permissions is stored as a JSON object with custom structure
+          else if (typeof role.permissions === 'object' && role.permissions !== null) {
+            // Implement custom permission check based on your permission structure
+            const permissionsObj = role.permissions as any;
+            
+            // Check if the permission exists anywhere in the custom permissions structure
+            // This may need to be adapted based on your specific permission format
+            return JSON.stringify(permissionsObj).includes(permissionFilter);
+          }
+          
+          return false;
+        });
+        
+        res.json(filteredRoles);
+      } else {
+        // Return all roles if no permission filter
+        res.json(roles);
+      }
     } catch (error) {
       console.error('Error fetching tenant roles:', error);
       res.status(500).json({ message: 'Error fetching tenant roles' });
@@ -225,6 +253,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error deleting tenant role:', error);
       res.status(500).json({ message: 'Error deleting tenant role' });
+    }
+  });
+  
+  // Get the default tenant role
+  app.get('/api/tenant-roles/default', isAuthenticated, hasPermissionMiddleware([Permission.VIEW_TENANT_ROLES]), async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(403).json({ message: 'No tenant association found' });
+      }
+      
+      const defaultRole = await storage.getDefaultTenantRole(req.user.tenantId);
+      
+      if (!defaultRole) {
+        return res.status(404).json({ message: 'No default role found for this tenant' });
+      }
+      
+      res.json(defaultRole);
+    } catch (error) {
+      console.error('Error fetching default tenant role:', error);
+      res.status(500).json({ message: 'Error fetching default tenant role' });
+    }
+  });
+  
+  // Set a tenant role as the default role
+  app.put('/api/tenant-roles/:id/set-default', isAuthenticated, hasPermissionMiddleware([Permission.MANAGE_ROLES]), async (req, res) => {
+    try {
+      const roleId = parseInt(req.params.id);
+      if (isNaN(roleId)) {
+        return res.status(400).json({ message: 'Invalid role ID' });
+      }
+      
+      if (!req.user?.tenantId) {
+        return res.status(403).json({ message: 'No tenant association found' });
+      }
+      
+      const role = await storage.getTenantRole(roleId);
+      
+      if (!role) {
+        return res.status(404).json({ message: 'Role not found' });
+      }
+      
+      if (role.tenantId !== req.user.tenantId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'You do not have access to this role' });
+      }
+      
+      // Get current default role (if any)
+      const currentDefault = await storage.getDefaultTenantRole(req.user.tenantId);
+      
+      // First, unset the current default role
+      if (currentDefault) {
+        await storage.updateTenantRole(currentDefault.id, {
+          isDefault: false,
+          updatedAt: new Date()
+        });
+      }
+      
+      // Then set the new default role
+      const updatedRole = await storage.updateTenantRole(roleId, {
+        isDefault: true,
+        updatedAt: new Date()
+      });
+      
+      // Create audit log
+      await storage.createAuditLog({
+        userId: req.user.id,
+        action: ActivityType.UPDATE,
+        entityType: ApiResource.TENANT_ROLE,
+        entityId: roleId,
+        details: { 
+          action: 'set_as_default', 
+          previousDefault: currentDefault ? currentDefault.id : null 
+        },
+        ipAddress: req.ip
+      });
+      
+      res.json(updatedRole);
+    } catch (error) {
+      console.error('Error setting default tenant role:', error);
+      res.status(500).json({ message: 'Error setting default tenant role' });
+    }
+  });
+  
+  // Get tenant roles by name
+  app.get('/api/tenant-roles/by-name/:name', isAuthenticated, hasPermissionMiddleware([Permission.VIEW_TENANT_ROLES]), async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(403).json({ message: 'No tenant association found' });
+      }
+      
+      const name = req.params.name;
+      if (!name) {
+        return res.status(400).json({ message: 'Role name is required' });
+      }
+      
+      const role = await storage.getTenantRoleByName(req.user.tenantId, name);
+      
+      if (!role) {
+        return res.status(404).json({ message: 'Role not found' });
+      }
+      
+      res.json(role);
+    } catch (error) {
+      console.error('Error fetching tenant role by name:', error);
+      res.status(500).json({ message: 'Error fetching tenant role by name' });
     }
   });
   

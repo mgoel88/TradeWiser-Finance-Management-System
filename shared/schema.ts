@@ -464,7 +464,92 @@ export const loanCollateralRelations = relations(loanCollaterals, ({ one }) => (
   }),
 }));
 
-export const transactionRelations = relations(transactions, ({ one }) => ({
+// Payment Gateways
+export const paymentGateways = pgTable("payment_gateways", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  name: text("name").notNull(), // UPI, NEFT, IMPS, etc.
+  code: text("code").notNull(), // upi, neft, imps, etc.
+  description: text("description"),
+  apiKey: text("api_key"),
+  secretKey: text("secret_key"),
+  apiEndpoint: text("api_endpoint"),
+  callbackUrl: text("callback_url"),
+  webhookUrl: text("webhook_url"),
+  additionalConfig: jsonb("additional_config").default({}),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+});
+
+// Payment Gateway Accounts (UPI IDs, Bank Accounts)
+export const paymentAccounts = pgTable("payment_accounts", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull().references(() => tenants.id),
+  gatewayId: integer("gateway_id").notNull().references(() => paymentGateways.id),
+  accountType: text("account_type").notNull(), // upi, bank_account
+  accountName: text("account_name").notNull(), // Account holder name
+  accountNumber: text("account_number").notNull(), // UPI ID or Bank Account Number
+  ifscCode: text("ifsc_code"), // For bank accounts
+  bankName: text("bank_name"), // For bank accounts
+  branchName: text("branch_name"), // For bank accounts
+  isDefault: boolean("is_default").default(false),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").notNull().references(() => users.id),
+});
+
+// Borrower Payment Methods (for repayments)
+export const borrowerPaymentMethods = pgTable("borrower_payment_methods", {
+  id: serial("id").primaryKey(),
+  borrowerId: integer("borrower_id").notNull().references(() => borrowers.id),
+  methodType: text("method_type").notNull(), // upi, bank_account
+  accountName: text("account_name").notNull(),
+  accountNumber: text("account_number").notNull(), // UPI ID or Bank Account Number
+  ifscCode: text("ifsc_code"), // For bank accounts
+  bankName: text("bank_name"), // For bank accounts
+  branchName: text("branch_name"), // For bank accounts
+  isDefault: boolean("is_default").default(false),
+  isVerified: boolean("is_verified").default(false),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: integer("verified_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Payment Transactions - detailed record of payment transactions
+export const paymentTransactions = pgTable("payment_transactions", {
+  id: serial("id").primaryKey(),
+  transactionId: integer("transaction_id").references(() => transactions.id), // Link to main transaction
+  gatewayId: integer("gateway_id").references(() => paymentGateways.id),
+  paymentAccountId: integer("payment_account_id").references(() => paymentAccounts.id),
+  borrowerMethodId: integer("borrower_method_id").references(() => borrowerPaymentMethods.id),
+  transactionType: text("transaction_type").notNull(), // disbursement, repayment
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("INR").notNull(),
+  status: text("status").notNull().default("initiated"), // initiated, pending, completed, failed
+  gatewayTransactionId: text("gateway_transaction_id"), // ID returned by payment gateway
+  utrNumber: text("utr_number"), // Unique Transaction Reference for IMPS/NEFT/RTGS
+  upiReferenceId: text("upi_reference_id"), // For UPI transactions
+  paymentDate: timestamp("payment_date").notNull().defaultNow(),
+  paymentMode: text("payment_mode").notNull(), // UPI, NEFT, IMPS, etc.
+  responseCode: text("response_code"), // Response code from gateway
+  responseMessage: text("response_message"), // Response message from gateway
+  gatewayResponseData: jsonb("gateway_response_data").default({}), // Full response JSON
+  callbackReceived: boolean("callback_received").default(false),
+  callbackData: jsonb("callback_data").default({}),
+  callbackReceivedAt: timestamp("callback_received_at"),
+  verificationStatus: text("verification_status").default("pending"), // pending, verified, failed
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: integer("verified_by").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at"),
+});
+
+export const transactionRelations = relations(transactions, ({ one, many }) => ({
   loan: one(loans, {
     fields: [transactions.loanId],
     references: [loans.id],
@@ -473,6 +558,7 @@ export const transactionRelations = relations(transactions, ({ one }) => ({
     fields: [transactions.createdBy],
     references: [users.id],
   }),
+  paymentTransactions: many(paymentTransactions)
 }));
 
 export const interestCalculationRelations = relations(interestCalculations, ({ one }) => ({
@@ -513,6 +599,70 @@ export const coLendingParticipationRelations = relations(coLendingParticipations
   arrangement: one(coLendingArrangements, {
     fields: [coLendingParticipations.arrangementId],
     references: [coLendingArrangements.id],
+  }),
+}));
+
+// Payment Gateway Relations
+export const paymentGatewayRelations = relations(paymentGateways, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [paymentGateways.tenantId],
+    references: [tenants.id],
+  }),
+  createdByUser: one(users, {
+    fields: [paymentGateways.createdBy],
+    references: [users.id],
+  }),
+  paymentAccounts: many(paymentAccounts),
+}));
+
+export const paymentAccountRelations = relations(paymentAccounts, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [paymentAccounts.tenantId],
+    references: [tenants.id],
+  }),
+  gateway: one(paymentGateways, {
+    fields: [paymentAccounts.gatewayId],
+    references: [paymentGateways.id],
+  }),
+  createdByUser: one(users, {
+    fields: [paymentAccounts.createdBy],
+    references: [users.id], 
+  }),
+  paymentTransactions: many(paymentTransactions),
+}));
+
+export const borrowerPaymentMethodRelations = relations(borrowerPaymentMethods, ({ one, many }) => ({
+  borrower: one(borrowers, {
+    fields: [borrowerPaymentMethods.borrowerId],
+    references: [borrowers.id],
+  }),
+  verifiedByUser: one(users, {
+    fields: [borrowerPaymentMethods.verifiedBy],
+    references: [users.id],
+  }),
+  paymentTransactions: many(paymentTransactions),
+}));
+
+export const paymentTransactionRelations = relations(paymentTransactions, ({ one }) => ({
+  transaction: one(transactions, {
+    fields: [paymentTransactions.transactionId],
+    references: [transactions.id],
+  }),
+  gateway: one(paymentGateways, {
+    fields: [paymentTransactions.gatewayId],
+    references: [paymentGateways.id],
+  }),
+  paymentAccount: one(paymentAccounts, {
+    fields: [paymentTransactions.paymentAccountId],
+    references: [paymentAccounts.id],
+  }),
+  borrowerMethod: one(borrowerPaymentMethods, {
+    fields: [paymentTransactions.borrowerMethodId],
+    references: [borrowerPaymentMethods.id],
+  }),
+  verifiedByUser: one(users, {
+    fields: [paymentTransactions.verifiedBy],
+    references: [users.id],
   }),
 }));
 
