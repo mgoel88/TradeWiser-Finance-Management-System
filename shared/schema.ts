@@ -9,6 +9,25 @@ import { ApprovalWorkflowType, ApprovalStatus, ApprovalStepStatus } from "./appr
 // TABLE DEFINITIONS - All table definitions first
 // =============================================
 
+// Tenants
+export const tenants = pgTable("tenants", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  code: text("code").notNull().unique(),
+  industry: text("industry").notNull(),
+  address: text("address").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  logoUrl: text("logo_url"),
+  primaryColor: text("primary_color").default("#3b82f6"),
+  active: boolean("active").default(true),
+  subscriptionTier: text("subscription_tier").default("standard"), // standard, premium, enterprise
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  customSettings: jsonb("custom_settings").default({}),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at")
+});
+
 // User and Authentication
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -17,6 +36,7 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   email: text("email").notNull(),
   phone: text("phone"),
+  tenantId: integer("tenant_id").references(() => tenants.id),
   role: text("role").notNull().default("borrower"), // Matches UserRole enum
   status: text("status").notNull().default("active"), // active, inactive, locked, pending
   department: text("department"),
@@ -269,7 +289,15 @@ export const coLendingParticipations = pgTable("co_lending_participations", {
 // RELATIONSHIPS - All relationships after tables
 // =============================================
 
-export const userRelations = relations(users, ({ many }) => ({
+export const tenantRelations = relations(tenants, ({ many }) => ({
+  users: many(users),
+}));
+
+export const userRelations = relations(users, ({ one, many }) => ({
+  tenant: one(tenants, {
+    fields: [users.tenantId],
+    references: [tenants.id],
+  }),
   loans: many(loans),
   auditLogs: many(auditLogs),
 }));
@@ -384,6 +412,12 @@ export const coLendingParticipationRelations = relations(coLendingParticipations
 // =============================================
 
 // Create Insert Schemas
+export const insertTenantSchema = createInsertSchema(tenants).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -391,6 +425,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   phone: true,
   role: true,
+  tenantId: true,
 });
 
 export const insertBorrowerSchema = createInsertSchema(borrowers).omit({
@@ -565,6 +600,9 @@ export const insertWebhookDeliverySchema = createInsertSchema(webhookDeliveries)
 // =============================================
 
 // Type Definitions
+export type InsertTenant = z.infer<typeof insertTenantSchema>;
+export type Tenant = typeof tenants.$inferSelect;
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
