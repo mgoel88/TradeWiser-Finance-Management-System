@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { User, UserRole } from '@shared/identity';
+import { UserRole } from '@shared/identity';
+import { User } from '@shared/schema';
 
 // Helper function to check if a user has a required permission
 function hasPermission(user: User, requiredPermission: string): boolean {
