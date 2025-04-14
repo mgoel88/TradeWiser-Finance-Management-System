@@ -252,9 +252,18 @@ const AdvancedAnalytics = () => {
               </div>
 
               <div className="mt-6 flex justify-end">
-                <Button variant="outline" className="flex items-center">
-                  <RefreshCw className="h-4 w-4 mr-2" />
-                  Refresh Prediction
+                <Button 
+                  variant="outline" 
+                  className="flex items-center"
+                  onClick={() => refreshPrediction(selectedCommodity)}
+                  disabled={isRefreshingPrediction}
+                >
+                  {isRefreshingPrediction ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                  )}
+                  {isRefreshingPrediction ? 'Updating...' : 'Refresh Prediction'}
                 </Button>
               </div>
             </CardContent>
@@ -423,7 +432,7 @@ const AdvancedAnalytics = () => {
                           min={50}
                           max={85}
                           step={1}
-                          onValueChange={(value) => handleRiskPreferenceChange('ltvLow', value[0])}
+                          onValueChange={(value) => updateRiskPreference('ltvLow', value[0])}
                           className="flex-grow"
                         />
                         <span className="w-10 text-right">{riskPreferences.ltvLow}%</span>
@@ -438,7 +447,7 @@ const AdvancedAnalytics = () => {
                           min={riskPreferences.ltvLow}
                           max={90}
                           step={1}
-                          onValueChange={(value) => handleRiskPreferenceChange('ltvMedium', value[0])}
+                          onValueChange={(value) => updateRiskPreference('ltvMedium', value[0])}
                           className="flex-grow"
                         />
                         <span className="w-10 text-right">{riskPreferences.ltvMedium}%</span>
@@ -454,7 +463,7 @@ const AdvancedAnalytics = () => {
                         min={1}
                         max={10}
                         step={0.5}
-                        onValueChange={(value) => handleRiskPreferenceChange('volatilityThreshold', value[0])}
+                        onValueChange={(value) => updateRiskPreference('volatilityThreshold', value[0])}
                         className="flex-grow"
                       />
                       <span className="w-10 text-right">{riskPreferences.volatilityThreshold}%</span>
@@ -468,7 +477,7 @@ const AdvancedAnalytics = () => {
                     <h3 className="text-sm font-medium mb-2">Margin Call Frequency</h3>
                     <Select
                       value={riskPreferences.marginFrequency}
-                      onValueChange={(value) => handleRiskPreferenceChange('marginFrequency', value)}
+                      onValueChange={(value) => updateRiskPreference('marginFrequency', value)}
                     >
                       <SelectTrigger>
                         <SelectValue />
