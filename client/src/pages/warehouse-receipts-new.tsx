@@ -60,10 +60,10 @@ import {
   Clock
 } from 'lucide-react';
 
-// Lazy load the AdvancedAnalytics component to prevent it from causing SSR issues
+// Lazily load the AdvancedAnalytics component to prevent SSR issues with charts
 const AdvancedAnalytics = lazy(() => import('@/components/warehouse/advanced-analytics'));
 
-// Component to handle the lazy loading of AdvancedAnalytics
+// Component to handle lazy loading of the advanced analytics
 const AdvancedAnalyticsLoader = () => {
   return <AdvancedAnalytics />;
 };
@@ -72,7 +72,7 @@ const WarehouseReceipts = () => {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Sample warehouse receipts data (would come from API in production)
+  // Sample warehouse receipts data
   const warehouseReceipts = [
     {
       id: 'WR-2023-1001',
@@ -154,7 +154,35 @@ const WarehouseReceipts = () => {
     }
   ];
 
-  // Button handlers
+  // State for selected tab, dialogs, and views
+  const [selectedTab, setSelectedTab] = useState("registered");
+  const [isAddReceiptDialogOpen, setIsAddReceiptDialogOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [isNeWRDialogOpen, setIsNeWRDialogOpen] = useState(false);
+  const [currentView, setCurrentView] = useState("list"); // list, details, verification, analytics
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
+  
+  // States for filtering
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterCommodity, setFilterCommodity] = useState("all");
+
+  // States for MTM analytics
+  const [mtmData] = useState({
+    totalValue: "₹45,76,250",
+    highRisk: "₹6,12,500",
+    mediumRisk: "₹11,56,250",
+    lowRisk: "₹28,07,500",
+    priceChange: "-2.4%",
+    commodityTrends: [
+      { commodity: "Wheat", trend: "-3.1%", status: "declining" },
+      { commodity: "Rice", trend: "+1.2%", status: "stable" },
+      { commodity: "Soybean", trend: "-4.5%", status: "declining" },
+      { commodity: "Cotton", trend: "+0.8%", status: "stable" },
+      { commodity: "Maize", trend: "-2.1%", status: "declining" }
+    ]
+  });
+
+  // Event handlers
   const handleViewReceipt = (id: string) => {
     toast({
       title: "Opening warehouse receipt",
@@ -184,8 +212,20 @@ const WarehouseReceipts = () => {
     });
   };
 
-  const handleAddReceipt = () => {
-    setIsAddReceiptDialogOpen(true);
+  const handleImportFromTradewiser = () => {
+    toast({
+      title: "Connecting to Tradewiser API",
+      description: "Fetching latest warehouse receipts...",
+    });
+    setIsImportDialogOpen(false);
+  };
+
+  const handleVerifyNeWRReceipt = () => {
+    toast({
+      title: "Verifying NeWR Receipt",
+      description: "Connecting to government repository...",
+    });
+    setIsNeWRDialogOpen(false);
   };
 
   const handleExportData = () => {
@@ -194,7 +234,27 @@ const WarehouseReceipts = () => {
     });
   };
 
-  // Get verification status badge color
+  // View management
+  const viewReceiptDetails = (id: string) => {
+    setSelectedReceiptId(id);
+    setCurrentView("details");
+  };
+
+  const backToList = () => {
+    setCurrentView("list");
+    setSelectedReceiptId(null);
+  };
+
+  const viewAnalytics = () => {
+    setCurrentView("analytics");
+  };
+
+  const startVerification = (id: string) => {
+    setSelectedReceiptId(id);
+    setCurrentView("verification");
+  };
+
+  // Utility functions
   const getVerificationBadgeClass = (status: string) => {
     switch (status) {
       case 'Verified':
@@ -208,7 +268,6 @@ const WarehouseReceipts = () => {
     }
   };
 
-  // Get lien status badge color
   const getLienBadgeClass = (status: string) => {
     switch (status) {
       case 'Full Lien':
@@ -222,84 +281,16 @@ const WarehouseReceipts = () => {
     }
   };
 
-  // State for selected tab
-  const [selectedTab, setSelectedTab] = useState("registered");
-  
-  // State for dialog open status
-  const [isAddReceiptDialogOpen, setIsAddReceiptDialogOpen] = useState(false);
-  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const [isNeWRDialogOpen, setIsNeWRDialogOpen] = useState(false);
-  const [currentView, setCurrentView] = useState("list"); // list, details, verification, analytics
-  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null);
-
-  // States for MTM analytics
-  const [mtmData] = useState({
-    totalValue: "₹45,76,250",
-    highRisk: "₹6,12,500",
-    mediumRisk: "₹11,56,250",
-    lowRisk: "₹28,07,500",
-    priceChange: "-2.4%",
-    commodityTrends: [
-      { commodity: "Wheat", trend: "-3.1%", status: "declining" },
-      { commodity: "Rice", trend: "+1.2%", status: "stable" },
-      { commodity: "Soybean", trend: "-4.5%", status: "declining" },
-      { commodity: "Cotton", trend: "+0.8%", status: "stable" },
-      { commodity: "Maize", trend: "-2.1%", status: "declining" }
-    ]
-  });
-
-  // States for filtering
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterCommodity, setFilterCommodity] = useState("all");
-
-  // Function to handle opening receipt details
-  const viewReceiptDetails = (id: string) => {
-    setSelectedReceiptId(id);
-    setCurrentView("details");
+  const getExpiryWarning = (expiryDate: string) => {
+    const daysLeft = Math.ceil((new Date(expiryDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+    if (daysLeft <= 30) return "high";
+    if (daysLeft <= 60) return "medium";
+    return "low";
   };
 
-  // Function to go back to the receipt list
-  const backToList = () => {
-    setCurrentView("list");
-    setSelectedReceiptId(null);
-  };
-
-  // Function to handle receipt import from Tradewiser API
-  const handleImportFromTradewiser = () => {
-    toast({
-      title: "Connecting to Tradewiser API",
-      description: "Fetching latest warehouse receipts...",
-    });
-    setIsImportDialogOpen(false);
-    // In real implementation, this would call an API endpoint
-  };
-
-  // Function to handle NeWR receipt verification
-  const handleVerifyNeWRReceipt = () => {
-    toast({
-      title: "Verifying NeWR Receipt",
-      description: "Connecting to government repository...",
-    });
-    setIsNeWRDialogOpen(false);
-    // In real implementation, this would call an API endpoint
-  };
-
-  // Function to switch to analytics view
-  const viewAnalytics = () => {
-    setCurrentView("analytics");
-  };
-
-  // Function to handle verification process
-  const startVerification = (id: string) => {
-    setSelectedReceiptId(id);
-    setCurrentView("verification");
-  };
-
-  // Get filtered receipts based on all filters
   const getFilteredReceipts = () => {
     let filtered = warehouseReceipts;
     
-    // Apply search filter
     if (searchQuery) {
       filtered = filtered.filter(receipt => 
         receipt.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -309,7 +300,6 @@ const WarehouseReceipts = () => {
       );
     }
     
-    // Apply status filter
     if (filterStatus !== "all") {
       filtered = filtered.filter(receipt => {
         if (filterStatus === "verified") return receipt.verificationStatus === "Verified";
@@ -320,7 +310,6 @@ const WarehouseReceipts = () => {
       });
     }
     
-    // Apply commodity filter
     if (filterCommodity !== "all") {
       filtered = filtered.filter(receipt => 
         receipt.commodityName.toLowerCase() === filterCommodity.toLowerCase()
@@ -331,19 +320,10 @@ const WarehouseReceipts = () => {
   };
 
   const filteredReceipts = getFilteredReceipts();
-
-  // Get selected receipt for details view
+  
   const selectedReceipt = selectedReceiptId 
     ? warehouseReceipts.find(r => r.id === selectedReceiptId) 
     : null;
-
-  // Calculate receipt expiration warning
-  const getExpiryWarning = (expiryDate: string) => {
-    const daysLeft = Math.ceil((new Date(expiryDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-    if (daysLeft <= 30) return "high";
-    if (daysLeft <= 60) return "medium";
-    return "low";
-  };
 
   // Render the risk assessment section
   const renderRiskAssessment = () => (
@@ -405,7 +385,7 @@ const WarehouseReceipts = () => {
     <MainLayout title="Warehouse Receipts">
       {currentView === "list" && (
         <div>
-          {/* Header with dashboard summary */}
+          {/* Dashboard summary cards */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
             <Card className="bg-gradient-to-br from-blue-50 to-blue-100">
               <CardContent className="flex items-center p-4">
@@ -460,9 +440,9 @@ const WarehouseReceipts = () => {
             </Card>
           </div>
 
-          {/* Action Buttons */}
+          {/* Action buttons */}
           <div className="flex flex-wrap gap-3 mb-4">
-            <Button onClick={handleAddReceipt}>
+            <Button onClick={() => setIsAddReceiptDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               New Receipt
             </Button>
@@ -488,7 +468,7 @@ const WarehouseReceipts = () => {
             </Button>
           </div>
           
-          {/* Search and Filters Row */}
+          {/* Search and filters */}
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="relative flex-grow">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 h-4 w-4" />
@@ -710,461 +690,6 @@ const WarehouseReceipts = () => {
         </div>
       )}
 
-      {currentView === "details" && selectedReceipt && (
-        <div>
-          <div className="mb-6">
-            <Button variant="outline" onClick={backToList} className="mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-              Back to Receipts
-            </Button>
-            <div className="flex justify-between items-center">
-              <div>
-                <h1 className="text-3xl font-bold">{selectedReceipt.id}</h1>
-                <p className="text-neutral-500">
-                  {selectedReceipt.commodityName} • {selectedReceipt.quantity} • {selectedReceipt.warehouseName}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                {selectedReceipt.lienStatus === 'Unlocked' ? (
-                  <Button onClick={() => handleMarkLien(selectedReceipt.id)}>
-                    <LinkIcon className="h-4 w-4 mr-2" />
-                    Mark Lien
-                  </Button>
-                ) : (
-                  <Button variant="outline" onClick={() => handleReleaseLien(selectedReceipt.id)}>
-                    <UnlinkIcon className="h-4 w-4 mr-2" />
-                    Release Lien
-                  </Button>
-                )}
-                {selectedReceipt.verificationStatus !== 'Verified' && (
-                  <Button variant="outline" onClick={() => startVerification(selectedReceipt.id)}>
-                    <FileCheck className="h-4 w-4 mr-2" />
-                    Verify Receipt
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Receipt Information</CardTitle>
-                <CardDescription>Warehouse receipt details and commodity information</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Borrower</h3>
-                    <p>{selectedReceipt.borrowerName}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Receipt ID</h3>
-                    <p>{selectedReceipt.id}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Commodity</h3>
-                    <p>{selectedReceipt.commodityName}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Grade/Quality</h3>
-                    <p>{selectedReceipt.grade}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Quantity</h3>
-                    <p>{selectedReceipt.quantity}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Current Value</h3>
-                    <p>{selectedReceipt.currentValue}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Deposit Date</h3>
-                    <p>{selectedReceipt.depositDate}</p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Expiry Date</h3>
-                    <p className="flex items-center">
-                      {selectedReceipt.expiryDate}
-                      {getExpiryWarning(selectedReceipt.expiryDate) === "high" && (
-                        <AlertTriangle className="h-4 w-4 text-red-500 ml-1" />
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Verification Status</h3>
-                    <Badge className={getVerificationBadgeClass(selectedReceipt.verificationStatus)}>
-                      {selectedReceipt.verificationStatus}
-                    </Badge>
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500">Lien Status</h3>
-                    <Badge className={getLienBadgeClass(selectedReceipt.lienStatus)}>
-                      {selectedReceipt.lienStatus}
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Commodity Price Tracking</CardTitle>
-                <CardDescription>Live market prices and historical trends</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-6">
-                  <div>
-                    <div className="flex justify-between items-center mb-2">
-                      <h3 className="text-sm font-medium text-neutral-500">Current Market Price</h3>
-                      <Badge variant={mtmData.priceChange.startsWith('-') ? 'destructive' : 'outline'}>
-                        {mtmData.priceChange}
-                      </Badge>
-                    </div>
-                    <div className="text-2xl font-bold">₹2,450<span className="text-sm font-normal text-neutral-500">/quintal</span></div>
-                    <p className="text-sm text-neutral-500">Last updated: Today, 10:15 AM</p>
-                  </div>
-                  
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500 mb-2">Price History (Last 7 days)</h3>
-                    <div className="h-[100px] w-full bg-neutral-50 rounded-md relative">
-                      <div className="absolute inset-0 flex items-center justify-center text-neutral-400">
-                        Price chart visualization will appear here
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="pt-2">
-                    <h3 className="text-sm font-medium text-neutral-500 mb-2">Market Insights</h3>
-                    <ul className="space-y-2">
-                      <li className="text-sm flex items-start">
-                        <div className="w-2 h-2 rounded-full bg-red-500 mt-1.5 mr-2"></div>
-                        <p>Prices for {selectedReceipt.commodityName.toLowerCase()} have fallen by 2.4% in the last week</p>
-                      </li>
-                      <li className="text-sm flex items-start">
-                        <div className="w-2 h-2 rounded-full bg-yellow-500 mt-1.5 mr-2"></div>
-                        <p>Expected price movement: Potential stabilization in 2-3 weeks</p>
-                      </li>
-                      <li className="text-sm flex items-start">
-                        <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 mr-2"></div>
-                        <p>Market procurement from government agencies to begin next month</p>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Activity History</CardTitle>
-                <CardDescription>Timeline of actions performed on this receipt</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex">
-                    <div className="mr-4 flex flex-col items-center">
-                      <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
-                        <FileText className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <div className="h-full w-0.5 bg-neutral-200 mt-2"></div>
-                    </div>
-                    <div>
-                      <p className="font-medium">Receipt Created</p>
-                      <p className="text-sm text-neutral-500">Receipt was added to the system</p>
-                      <p className="text-xs text-neutral-400 mt-1">Created by: Ajay Singh • {selectedReceipt.depositDate} 10:32 AM</p>
-                    </div>
-                  </div>
-
-                  <div className="flex">
-                    <div className="mr-4 flex flex-col items-center">
-                      <div className="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center">
-                        <CheckCircle2 className="h-5 w-5 text-green-600" />
-                      </div>
-                      <div className="h-full w-0.5 bg-neutral-200 mt-2"></div>
-                    </div>
-                    <div>
-                      <p className="font-medium">Receipt Verified</p>
-                      <p className="text-sm text-neutral-500">All receipt documents were verified</p>
-                      <p className="text-xs text-neutral-400 mt-1">Verified by: Priya Mehta • {selectedReceipt.depositDate} 02:15 PM</p>
-                    </div>
-                  </div>
-
-                  <div className="flex">
-                    <div className="mr-4 flex flex-col items-center">
-                      <div className="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center">
-                        <Camera className="h-5 w-5 text-purple-600" />
-                      </div>
-                      <div className="h-full w-0.5 bg-neutral-200 mt-2"></div>
-                    </div>
-                    <div>
-                      <p className="font-medium">Physical Verification Complete</p>
-                      <p className="text-sm text-neutral-500">Quality and quantity verified at warehouse</p>
-                      <p className="text-xs text-neutral-400 mt-1">Verified by: Rahul Joshi • {selectedReceipt.depositDate} 04:45 PM</p>
-                    </div>
-                  </div>
-
-                  <div className="flex">
-                    <div className="mr-4 flex flex-col items-center">
-                      <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center">
-                        <LinkIcon className="h-5 w-5 text-red-600" />
-                      </div>
-                    </div>
-                    <div>
-                      <p className="font-medium">Lien Marked</p>
-                      <p className="text-sm text-neutral-500">Full lien marked against Loan #L-2023-458</p>
-                      <p className="text-xs text-neutral-400 mt-1">Marked by: Vikram Desai • {selectedReceipt.depositDate} 05:20 PM</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Warehouse Details</CardTitle>
-                <CardDescription>Information about the storage facility</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <h3 className="text-sm font-medium text-neutral-500">Warehouse Name</h3>
-                      <p>{selectedReceipt.warehouseName}</p>
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-medium text-neutral-500">License Number</h3>
-                      <p>WH-1234-MH</p>
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-medium text-neutral-500">Address</h3>
-                      <p>123 Storage Complex, Industrial Area, Mumbai, Maharashtra</p>
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-medium text-neutral-500">Contact</h3>
-                      <p>+91-9876543210</p>
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500 mb-2">Storage Conditions</h3>
-                    <div className="flex space-x-4">
-                      <div className="border rounded-md p-2 flex-1 text-center">
-                        <p className="text-sm font-medium">Temperature</p>
-                        <p className="text-lg">22-25°C</p>
-                      </div>
-                      <div className="border rounded-md p-2 flex-1 text-center">
-                        <p className="text-sm font-medium">Humidity</p>
-                        <p className="text-lg">50-60%</p>
-                      </div>
-                      <div className="border rounded-md p-2 flex-1 text-center">
-                        <p className="text-sm font-medium">Security</p>
-                        <p className="text-lg">24x7</p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <h3 className="text-sm font-medium text-neutral-500 mb-2">Facility Certifications</h3>
-                    <div className="flex flex-wrap gap-2">
-                      <Badge variant="outline">WDRA Approved</Badge>
-                      <Badge variant="outline">ISO 9001:2015</Badge>
-                      <Badge variant="outline">FSSAI Compliant</Badge>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Mark-to-Market Analytics</CardTitle>
-                <CardDescription>Risk assessment and valuation metrics</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  {renderRiskAssessment()}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
-
-      {currentView === "verification" && selectedReceipt && (
-        <div>
-          <div className="mb-6">
-            <Button variant="outline" onClick={backToList} className="mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-              Back to Receipts
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold">Verification Process</h1>
-              <p className="text-neutral-500">Complete verification steps for receipt {selectedReceipt.id}</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Document Verification</CardTitle>
-                <CardDescription>Verify all required documents for warehouse receipt</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border p-3 rounded-md">
-                    <div className="flex items-center">
-                      <div className="bg-blue-100 rounded-md p-2 mr-3">
-                        <FileText className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Original Receipt Document</p>
-                        <p className="text-sm text-neutral-500">warehouse_receipt_1001.pdf</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-
-                  <div className="flex items-center justify-between border p-3 rounded-md">
-                    <div className="flex items-center">
-                      <div className="bg-blue-100 rounded-md p-2 mr-3">
-                        <FileText className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Quality Certificate</p>
-                        <p className="text-sm text-neutral-500">quality_cert_1001.pdf</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-
-                  <div className="flex items-center justify-between border p-3 rounded-md">
-                    <div className="flex items-center">
-                      <div className="bg-blue-100 rounded-md p-2 mr-3">
-                        <FileText className="h-5 w-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Insurance Certificate</p>
-                        <p className="text-sm text-neutral-500">insurance_cert_1001.pdf</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-
-                  <div className="pt-4">
-                    <div className="mb-2">
-                      <label className="text-sm font-medium">Verification Comments</label>
-                      <Input 
-                        placeholder="Add your verification comments here..." 
-                        className="mt-1"
-                      />
-                    </div>
-                    <div className="flex justify-end">
-                      <Button 
-                        onClick={() => handleVerifyReceipt(selectedReceipt.id)}
-                        className="mt-2"
-                      >
-                        <FileCheck className="h-4 w-4 mr-2" />
-                        Confirm Document Verification
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Physical Verification</CardTitle>
-                <CardDescription>Records of on-site warehouse verification</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between border p-3 rounded-md">
-                    <div className="flex items-center">
-                      <div className="bg-purple-100 rounded-md p-2 mr-3">
-                        <Camera className="h-5 w-5 text-purple-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Commodity Photo</p>
-                        <p className="text-sm text-neutral-500">wheat_sample_photo.jpg</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-
-                  <div className="flex items-center justify-between border p-3 rounded-md">
-                    <div className="flex items-center">
-                      <div className="bg-purple-100 rounded-md p-2 mr-3">
-                        <Camera className="h-5 w-5 text-purple-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium">Storage Area Photo</p>
-                        <p className="text-sm text-neutral-500">warehouse_storage.jpg</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">View</Button>
-                  </div>
-
-                  <div className="border p-3 rounded-md">
-                    <h3 className="text-sm font-medium mb-2">Quality Assessment</h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <p className="text-xs text-neutral-500">Moisture</p>
-                        <p className="text-sm">12.5%</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500">Foreign Matter</p>
-                        <p className="text-sm">0.8%</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500">Damaged Grains</p>
-                        <p className="text-sm">1.2%</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500">Weeviled Grains</p>
-                        <p className="text-sm">0.0%</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-4">
-                    <div className="mb-2">
-                      <label className="text-sm font-medium">Upload New Photo</label>
-                      <div className="mt-1 flex items-center justify-center border-2 border-dashed border-neutral-200 rounded-md p-6">
-                        <div className="text-center">
-                          <Camera className="mx-auto h-8 w-8 text-neutral-400" />
-                          <p className="mt-1 text-sm text-neutral-500">Drag and drop or click to upload</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">Verification Notes</label>
-                      <Input 
-                        placeholder="Add notes from physical verification..." 
-                        className="mt-1"
-                      />
-                    </div>
-                    <div className="flex justify-end">
-                      <Button className="mt-2">
-                        <CheckCircle2 className="h-4 w-4 mr-2" />
-                        Confirm Physical Verification
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
-
       {currentView === "analytics" && (
         <div>
           <div className="mb-6">
@@ -1275,7 +800,7 @@ const WarehouseReceipts = () => {
           </div>
         </div>
       )}
-      
+
       {/* Add New Receipt Dialog */}
       <Dialog open={isAddReceiptDialogOpen} onOpenChange={setIsAddReceiptDialogOpen}>
         <DialogContent className="max-w-2xl">
