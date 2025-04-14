@@ -1,4 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
+import { SessionData } from 'express-session';
+
+// Extend SessionData with our custom fields
+declare module 'express-session' {
+  interface SessionData {
+    tenantId?: number;
+    tenantCode?: string;
+  }
+}
 import { storage } from '../storage';
 
 /**
@@ -20,8 +29,10 @@ export async function loadTenantContext(req: Request, res: Response, next: NextF
       (req as any).tenant = tenant;
       
       // Store tenant information in session for persistence
-      req.session.tenantId = tenant.id;
-      req.session.tenantCode = tenant.code;
+      if (req.session) {
+        req.session.tenantId = tenant.id;
+        req.session.tenantCode = tenant.code;
+      }
       
       // Load tenant-specific roles if user is not an admin
       if (req.user.role !== 'admin') {
@@ -32,10 +43,17 @@ export async function loadTenantContext(req: Request, res: Response, next: NextF
       // Load tenant-specific permissions if they exist
       if (req.user.customPermissions) {
         try {
-          (req as any).tenantPermissions = JSON.parse(req.user.customPermissions);
+          const customPerms = typeof req.user.customPermissions === 'string'
+            ? JSON.parse(req.user.customPermissions)
+            : req.user.customPermissions;
+            
+          (req as any).tenantPermissions = customPerms;
         } catch (e) {
           console.error('Error parsing custom permissions:', e);
+          (req as any).tenantPermissions = [];
         }
+      } else {
+        (req as any).tenantPermissions = [];
       }
       
       // Load tenant modules configuration if the feature is available

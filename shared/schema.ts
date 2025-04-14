@@ -312,7 +312,8 @@ export const coLendingParticipations = pgTable("co_lending_participations", {
 export const tenantRoles = pgTable("tenant_roles", {
   id: serial("id").primaryKey(),
   tenantId: integer("tenant_id").notNull().references(() => tenants.id),
-  name: text("name").notNull(), // Role name specific to tenant
+  name: text("name").notNull(), // Role name specific to tenant (e.g. "loan_officer")
+  displayName: text("display_name").notNull(), // Human readable name (e.g. "Loan Officer")
   description: text("description"),
   isDefault: boolean("is_default").default(false), // Is this a default role for new users
   permissions: jsonb("permissions").default([]), // Array of permission strings

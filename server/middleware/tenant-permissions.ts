@@ -143,7 +143,7 @@ export function hasTenantPermission(permissions: string[]) {
       }
       
       // Parse the role permissions from JSONB
-      const rolePermissions = userRole.permissions || [];
+      const rolePermissions = Array.isArray(userRole.permissions) ? userRole.permissions : [];
       
       // Users with wildcard permission "*" have access to everything
       if (rolePermissions.includes("*")) {
@@ -151,9 +151,18 @@ export function hasTenantPermission(permissions: string[]) {
       }
       
       // Custom permissions at the user level (overrides)
-      const customPermissions = req.user.customPermissions 
-        ? JSON.parse(req.user.customPermissions) 
-        : [];
+      let customPermissions: string[] = [];
+      if (req.user.customPermissions) {
+        try {
+          customPermissions = typeof req.user.customPermissions === 'string'
+            ? JSON.parse(req.user.customPermissions)
+            : (Array.isArray(req.user.customPermissions) 
+                ? req.user.customPermissions 
+                : []);
+        } catch (e) {
+          console.error('Error parsing custom permissions:', e);
+        }
+      }
       
       // Check if any of the required permissions match the user's permissions
       const hasPermission = permissions.some(permission => {
