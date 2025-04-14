@@ -69,11 +69,7 @@ function Router() {
       {/* Co-lending arrangements - Admin, treasury, and risk_manager */}
       <ProtectedRoute path="/co-lending-arrangements" component={CoLendingArrangements} requiredRole="treasury" />
       
-      {/* Accounting & Reports - Admin, treasury, operations */}
-      <ProtectedRoute path="/accounting" component={AccountingReports} requiredRole="operations" />
-      
-      {/* Import/Export - Admin, operations */}
-      <ProtectedRoute path="/integrations" component={ImportExport} requiredRole="operations" />
+      {/* These sections will be implemented later */}
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
