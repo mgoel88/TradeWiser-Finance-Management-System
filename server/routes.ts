@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { ApiResource, Permission, ActivityType } from "@shared/identity";
+import { loadTenantContext } from "./middleware/tenant-context";
 import { 
   insertWarehouseReceiptSchema, 
   insertCommodityPriceSchema, 
@@ -122,6 +123,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Auth routes - sets up /api/register, /api/login, /api/logout, /api/user
   setupAuth(app);
+  
+  // Add tenant context middleware after authentication is set up
+  app.use(loadTenantContext);
   
   // Middleware to create audit logs
   const createAuditLog = (action: ActivityType, entityType: string) => {
