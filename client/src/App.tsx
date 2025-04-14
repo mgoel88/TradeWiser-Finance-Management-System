@@ -54,20 +54,26 @@ function Router() {
       {/* Loan officer+ can handle repayments */}
       <ProtectedRoute path="/repayments" component={Repayments} requiredRole="loan_officer" />
       
-      {/* Admin and underwriter can access reports */}
-      <ProtectedRoute path="/reports" component={Reports} requiredRole="underwriter" />
+      {/* Reports - Access for admin, underwriter, loan_officer, operations */}
+      <ProtectedRoute path="/reports" component={Reports} requiredRole="loan_officer" />
       
-      {/* Only admin can access audit logs */}
-      <ProtectedRoute path="/audit-logs" component={AuditLogs} requiredRole="admin" />
+      {/* Audit logs - Admin and compliance_officer only */}
+      <ProtectedRoute path="/audit-logs" component={AuditLogs} requiredRole="compliance_officer" />
       
-      {/* Only admin can access settings */}
+      {/* Settings - Admin only */}
       <ProtectedRoute path="/settings" component={Settings} requiredRole="admin" />
       
-      {/* Only admin can manage lending partners */}
-      <ProtectedRoute path="/lending-partners" component={LendingPartners} requiredRole="admin" />
+      {/* Lending partners - Admin and treasury */}
+      <ProtectedRoute path="/lending-partners" component={LendingPartners} requiredRole="treasury" />
       
-      {/* Only admin and treasury can manage co-lending arrangements */}
-      <ProtectedRoute path="/co-lending-arrangements" component={CoLendingArrangements} requiredRole="admin" />
+      {/* Co-lending arrangements - Admin, treasury, and risk_manager */}
+      <ProtectedRoute path="/co-lending-arrangements" component={CoLendingArrangements} requiredRole="treasury" />
+      
+      {/* Accounting & Reports - Admin, treasury, operations */}
+      <ProtectedRoute path="/accounting" component={AccountingReports} requiredRole="operations" />
+      
+      {/* Import/Export - Admin, operations */}
+      <ProtectedRoute path="/integrations" component={ImportExport} requiredRole="operations" />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
