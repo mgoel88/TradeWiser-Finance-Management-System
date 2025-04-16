@@ -30,14 +30,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Separator } from '@/components/ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 // Loan Origination Components
 import LoanApplicationForm from '@/components/loan-origination/LoanApplicationForm';
 import KYCVerificationForm from '@/components/loan-origination/KYCVerificationForm';
-import LoanApplicationReview from '@/components/loan-origination/LoanApplicationReview';
+import LoanApplicationDetails from '@/components/loan-origination/LoanApplicationDetails';
+import RepaymentForm from '@/components/loan-management/RepaymentForm';
 
 // Icons
 import { 
@@ -57,7 +65,15 @@ import {
   Loader2,
   Eye,
   ArrowUpDown,
-  AlertTriangle
+  AlertTriangle,
+  MoreHorizontal,
+  Edit,
+  Trash,
+  Ban,
+  CheckCircle2,
+  Building,
+  Receipt,
+  HelpCircle
 } from 'lucide-react';
 
 // Types for loan applications
@@ -84,11 +100,13 @@ type LoanApplication = {
 };
 
 const LoanOrigination = () => {
-  const [activeTab, setActiveTab] = useState('new-applications');
+  const [activeTab, setActiveTab] = useState('active-applications');
   const [openApplicationId, setOpenApplicationId] = useState<number | null>(null);
   const [showNewApplicationDialog, setShowNewApplicationDialog] = useState(false);
   const [showKYCDialog, setShowKYCDialog] = useState(false);
-  const [showLoanReviewDialog, setShowLoanReviewDialog] = useState(false);
+  const [showApplicationDetailsDialog, setShowApplicationDetailsDialog] = useState(false);
+  const [showRepaymentDialog, setShowRepaymentDialog] = useState(false);
+  const [selectedLoanId, setSelectedLoanId] = useState<number | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortField, setSortField] = useState<string>("submitDate");
@@ -241,6 +259,15 @@ const LoanOrigination = () => {
       return false;
     }
     
+    // Filter by tab
+    if (activeTab === 'active-applications' && application.status === 'rejected') {
+      return false;
+    } else if (activeTab === 'rejected-applications' && application.status !== 'rejected') {
+      return false;
+    } else if (activeTab === 'approved-applications' && application.status !== 'approved') {
+      return false;
+    }
+    
     // Filter by search query
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
@@ -283,6 +310,18 @@ const LoanOrigination = () => {
     return loanApplications.filter(app => app.status === status).length;
   };
   
+  // Get applications by tab
+  const getApplicationsByTab = (tab: string) => {
+    if (tab === 'active-applications') {
+      return loanApplications.filter(app => app.status !== 'rejected').length;
+    } else if (tab === 'rejected-applications') {
+      return loanApplications.filter(app => app.status === 'rejected').length;
+    } else if (tab === 'approved-applications') {
+      return loanApplications.filter(app => app.status === 'approved').length;
+    }
+    return loanApplications.length;
+  };
+  
   // Toggle sort direction
   const toggleSort = (field: string) => {
     if (sortField === field) {
@@ -323,7 +362,7 @@ const LoanOrigination = () => {
   // Handle view application
   const handleViewApplication = (id: number) => {
     setOpenApplicationId(id);
-    setShowLoanReviewDialog(true);
+    setShowApplicationDetailsDialog(true);
   };
   
   // Handle creating a new loan application
@@ -336,6 +375,12 @@ const LoanOrigination = () => {
     } else {
       setShowNewApplicationDialog(true);
     }
+  };
+  
+  // Handle loan repayment
+  const handleLoanRepayment = (loanId: number) => {
+    setSelectedLoanId(loanId);
+    setShowRepaymentDialog(true);
   };
   
   // Handle export
@@ -358,6 +403,22 @@ const LoanOrigination = () => {
     toast({
       description: "Advanced filtering options will be available soon.",
     });
+  };
+  
+  // Get loan type name
+  const getLoanTypeName = (type: string) => {
+    switch (type) {
+      case 'od':
+        return 'Overdraft Facility';
+      case 'term_loan':
+        return 'Term Loan';
+      case 'bullet_repayment':
+        return 'Bullet Repayment';
+      case 'crop_loan':
+        return 'Crop Loan';
+      default:
+        return type;
+    }
   };
   
   // Loading state
@@ -400,7 +461,10 @@ const LoanOrigination = () => {
         {/* Sidebar */}
         <Card className="lg:col-span-1 h-fit">
           <CardHeader>
-            <CardTitle>Loan Applications</CardTitle>
+            <CardTitle className="flex items-center">
+              <FileText className="h-5 w-5 mr-2 text-primary" />
+              Loan Origination
+            </CardTitle>
             <CardDescription>Create and manage loan applications</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -409,7 +473,7 @@ const LoanOrigination = () => {
               onClick={handleCreateNewLoan}
             >
               <Plus className="mr-2 h-4 w-4" />
-              Create New Loan
+              Create New Application
             </Button>
             
             <div className="space-y-2">
@@ -472,12 +536,20 @@ const LoanOrigination = () => {
               <Label className="text-xs font-semibold">Loan Types</Label>
               <div className="space-y-1">
                 <Button variant="ghost" className="w-full justify-start text-sm">
-                  <CreditCard className="mr-2 h-4 w-4 text-primary" />
-                  OD Lines ({loanApplications.filter(app => app.loanType === 'od').length})
+                  <CreditCard className="mr-2 h-4 w-4 text-blue-500" />
+                  Overdraft Facility (OD)
                 </Button>
                 <Button variant="ghost" className="w-full justify-start text-sm">
-                  <FileText className="mr-2 h-4 w-4 text-primary" />
-                  Term Loans (0)
+                  <CreditCard className="mr-2 h-4 w-4 text-green-500" />
+                  Term Loan
+                </Button>
+                <Button variant="ghost" className="w-full justify-start text-sm">
+                  <CreditCard className="mr-2 h-4 w-4 text-orange-500" />
+                  Bullet Repayment
+                </Button>
+                <Button variant="ghost" className="w-full justify-start text-sm">
+                  <CreditCard className="mr-2 h-4 w-4 text-purple-500" />
+                  Crop Loan
                 </Button>
               </div>
             </div>
@@ -485,239 +557,273 @@ const LoanOrigination = () => {
             <Separator />
             
             <div className="space-y-2">
-              <Label className="text-xs font-semibold">Tools</Label>
+              <Label className="text-xs font-semibold">Quick Actions</Label>
               <div className="space-y-1">
                 <Button variant="ghost" className="w-full justify-start text-sm" onClick={handleExport}>
                   <Download className="mr-2 h-4 w-4" />
                   Export Applications
                 </Button>
-                <Button variant="ghost" className="w-full justify-start text-sm" onClick={() => setShowKYCDialog(true)}>
+                <Button variant="ghost" className="w-full justify-start text-sm" onClick={handleFilter}>
+                  <Filter className="mr-2 h-4 w-4" />
+                  Advanced Filters
+                </Button>
+                <Button variant="ghost" className="w-full justify-start text-sm" onClick={() => setLocation("/borrowers")}>
                   <UserCheck className="mr-2 h-4 w-4" />
-                  KYC Verification
+                  Manage Borrowers
+                </Button>
+                <Button variant="ghost" className="w-full justify-start text-sm" onClick={() => setLocation("/loan-management")}>
+                  <Building className="mr-2 h-4 w-4" />
+                  Loan Management
                 </Button>
               </div>
             </div>
           </CardContent>
         </Card>
         
-        {/* Main content */}
+        {/* Main Content */}
         <div className="lg:col-span-3 space-y-6">
-          {/* Search and filter row */}
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-grow">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 h-4 w-4" />
-              <Input 
-                type="text" 
-                placeholder="Search applications..." 
-                className="pl-10"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="icon" onClick={handleFilter}>
-                <Filter className="h-4 w-4" />
-              </Button>
-              <Select 
-                value={filterStatus}
-                onValueChange={setFilterStatus}
-              >
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="pending_review">Pending Review</SelectItem>
-                  <SelectItem value="documentation_required">Documentation Required</SelectItem>
-                  <SelectItem value="underwriting">Underwriting</SelectItem>
-                  <SelectItem value="approved">Approved</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          
-          {/* Tabs and Table */}
+          {/* Search bar */}
           <Card>
-            <CardHeader className="px-6 pb-0">
-              <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList>
-                  <TabsTrigger value="new-applications">New Applications</TabsTrigger>
-                  <TabsTrigger value="in-progress">In Progress</TabsTrigger>
-                  <TabsTrigger value="completed">Completed</TabsTrigger>
+            <CardContent className="pt-6">
+              <div className="flex gap-4">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Search applications by ID, borrower name, or type..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+                <Button variant="outline" onClick={handleFilter}>
+                  <Filter className="h-4 w-4 mr-2" />
+                  Filters
+                </Button>
+                <Button variant="outline" onClick={handleExport}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Export
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* Applications List */}
+          <Card>
+            <CardHeader className="pb-3">
+              <Tabs defaultValue="active-applications" className="w-full" value={activeTab} onValueChange={setActiveTab}>
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="active-applications" className="text-sm">
+                    Active Applications ({getApplicationsByTab('active-applications')})
+                  </TabsTrigger>
+                  <TabsTrigger value="approved-applications" className="text-sm">
+                    Approved ({getApplicationsByTab('approved-applications')})
+                  </TabsTrigger>
+                  <TabsTrigger value="rejected-applications" className="text-sm">
+                    Rejected ({getApplicationsByTab('rejected-applications')})
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
             </CardHeader>
-            <CardContent className="px-6 py-4">
-              <TabsContent value="new-applications" className="mt-0">
+            <CardContent className="p-0">
+              <div className="border rounded-md overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead 
-                        className="cursor-pointer"
-                        onClick={() => toggleSort("applicationId")}
-                      >
+                      <TableHead className="w-[160px] cursor-pointer" onClick={() => toggleSort("applicationId")}>
                         <div className="flex items-center">
                           Application ID
-                          {sortField === "applicationId" && (
-                            <ArrowUpDown className="ml-1 h-4 w-4" />
-                          )}
+                          <ArrowUpDown className="ml-1 h-3 w-3" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer"
-                        onClick={() => toggleSort("borrowerName")}
-                      >
+                      <TableHead className="cursor-pointer" onClick={() => toggleSort("borrowerName")}>
                         <div className="flex items-center">
                           Borrower
-                          {sortField === "borrowerName" && (
-                            <ArrowUpDown className="ml-1 h-4 w-4" />
-                          )}
+                          <ArrowUpDown className="ml-1 h-3 w-3" />
                         </div>
                       </TableHead>
                       <TableHead>Type</TableHead>
-                      <TableHead 
-                        className="cursor-pointer text-right"
-                        onClick={() => toggleSort("requestedAmount")}
-                      >
-                        <div className="flex items-center justify-end">
+                      <TableHead className="cursor-pointer" onClick={() => toggleSort("requestedAmount")}>
+                        <div className="flex items-center">
                           Amount
-                          {sortField === "requestedAmount" && (
-                            <ArrowUpDown className="ml-1 h-4 w-4" />
-                          )}
+                          <ArrowUpDown className="ml-1 h-3 w-3" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer"
-                        onClick={() => toggleSort("submitDate")}
-                      >
+                      <TableHead className="cursor-pointer" onClick={() => toggleSort("submitDate")}>
                         <div className="flex items-center">
                           Date
-                          {sortField === "submitDate" && (
-                            <ArrowUpDown className="ml-1 h-4 w-4" />
-                          )}
+                          <ArrowUpDown className="ml-1 h-3 w-3" />
                         </div>
                       </TableHead>
-                      <TableHead 
-                        className="cursor-pointer"
-                        onClick={() => toggleSort("status")}
-                      >
-                        <div className="flex items-center">
-                          Status
-                          {sortField === "status" && (
-                            <ArrowUpDown className="ml-1 h-4 w-4" />
-                          )}
-                        </div>
-                      </TableHead>
-                      <TableHead></TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {sortedApplications.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
-                          No applications found. {searchQuery && "Try adjusting your search criteria."}
+                          No loan applications matching your filters
                         </TableCell>
                       </TableRow>
                     ) : (
                       sortedApplications.map((application) => (
                         <TableRow key={application.id}>
-                          <TableCell className="font-medium">
-                            {application.applicationId}
-                          </TableCell>
+                          <TableCell className="font-medium">{application.applicationId}</TableCell>
                           <TableCell>{application.borrowerName}</TableCell>
-                          <TableCell>{application.applicationType}</TableCell>
-                          <TableCell className="font-mono text-right">
-                            {formatCurrency(application.requestedAmount)}
-                          </TableCell>
-                          <TableCell>{new Date(application.submitDate).toLocaleDateString()}</TableCell>
                           <TableCell>
-                            {getStatusBadge(application.status)}
+                            <Badge variant="outline" className="bg-muted/50">
+                              {getLoanTypeName(application.loanType)}
+                            </Badge>
                           </TableCell>
+                          <TableCell>{formatCurrency(application.requestedAmount)}</TableCell>
+                          <TableCell>
+                            {new Date(application.submitDate).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(application.status)}</TableCell>
                           <TableCell className="text-right">
-                            <Button 
-                              variant="ghost" 
-                              size="sm"
-                              onClick={() => handleViewApplication(application.id)}
-                            >
-                              <Eye className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuItem onClick={() => handleViewApplication(application.id)}>
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Details
+                                </DropdownMenuItem>
+                                
+                                {application.status === 'approved' && (
+                                  <DropdownMenuItem onClick={() => handleLoanRepayment(application.id)}>
+                                    <Building className="h-4 w-4 mr-2" />
+                                    Make Repayment
+                                  </DropdownMenuItem>
+                                )}
+                                
+                                {application.status !== 'approved' && application.status !== 'rejected' && (
+                                  <>
+                                    <DropdownMenuItem>
+                                      <Edit className="h-4 w-4 mr-2" />
+                                      Edit
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem>
+                                      <Upload className="h-4 w-4 mr-2" />
+                                      Upload Documents
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                                
+                                {application.status === 'pending_review' && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem>
+                                      <CheckCircle2 className="h-4 w-4 mr-2 text-green-500" />
+                                      Approve
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem>
+                                      <Ban className="h-4 w-4 mr-2 text-red-500" />
+                                      Reject
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                                
+                                {(application.status === 'pending_review' || application.status === 'documentation_required') && (
+                                  <DropdownMenuItem>
+                                    <Trash className="h-4 w-4 mr-2 text-red-500" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </TableCell>
                         </TableRow>
                       ))
                     )}
                   </TableBody>
                 </Table>
-              </TabsContent>
-              <TabsContent value="in-progress" className="mt-0">
-                <div className="py-8 text-center text-neutral-500">
-                  <p>In-progress applications will be displayed here.</p>
-                </div>
-              </TabsContent>
-              <TabsContent value="completed" className="mt-0">
-                <div className="py-8 text-center text-neutral-500">
-                  <p>Completed applications will be displayed here.</p>
-                </div>
-              </TabsContent>
-            </CardContent>
-            <CardFooter className="border-t flex justify-between items-center px-6 py-4">
-              <p className="text-sm text-neutral-500">
-                Showing {sortedApplications.length} of {loanApplications.length} applications
-              </p>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled>Previous</Button>
-                <Button variant="outline" size="sm">Next</Button>
               </div>
-            </CardFooter>
+            </CardContent>
+          </Card>
+          
+          {/* Help & Resources Card */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Help & Resources</CardTitle>
+              <CardDescription>
+                Guidelines and information about the loan origination process
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="border rounded-md p-4 hover:bg-muted/50 transition cursor-pointer">
+                  <div className="flex items-center mb-2">
+                    <FileText className="h-5 w-5 text-primary mr-2" />
+                    <h3 className="font-medium">Loan Policy</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Review the latest loan policies and guidelines</p>
+                </div>
+                <div className="border rounded-md p-4 hover:bg-muted/50 transition cursor-pointer">
+                  <div className="flex items-center mb-2">
+                    <HelpCircle className="h-5 w-5 text-primary mr-2" />
+                    <h3 className="font-medium">Underwriting Guide</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Learn about warehouse receipt loan underwriting</p>
+                </div>
+                <div className="border rounded-md p-4 hover:bg-muted/50 transition cursor-pointer">
+                  <div className="flex items-center mb-2">
+                    <Receipt className="h-5 w-5 text-primary mr-2" />
+                    <h3 className="font-medium">Document Requirements</h3>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Checklist for required borrower documents</p>
+                </div>
+              </div>
+            </CardContent>
           </Card>
         </div>
       </div>
       
       {/* New Loan Application Dialog */}
       <Dialog open={showNewApplicationDialog} onOpenChange={setShowNewApplicationDialog}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>New Loan Application</DialogTitle>
-            <DialogDescription>
-              Complete the form below to create a new loan application.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-2">
-            <LoanApplicationForm />
-          </div>
+        <DialogContent className="sm:max-w-[800px] p-0">
+          <LoanApplicationForm onClose={() => setShowNewApplicationDialog(false)} />
         </DialogContent>
       </Dialog>
       
-      {/* KYC Dialog */}
+      {/* KYC Verification Dialog */}
       <Dialog open={showKYCDialog} onOpenChange={setShowKYCDialog}>
-        <DialogContent className="max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>KYC Verification</DialogTitle>
-            <DialogDescription>
-              Complete KYC verification to proceed with loan applications.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-2">
-            <KYCVerificationForm />
-          </div>
+        <DialogContent className="sm:max-w-[800px] p-0">
+          <KYCVerificationForm 
+            onClose={() => setShowKYCDialog(false)} 
+            onComplete={() => {
+              setShowKYCDialog(false);
+              setShowNewApplicationDialog(true);
+            }}
+          />
         </DialogContent>
       </Dialog>
       
-      {/* Loan Review Dialog */}
-      {showLoanReviewDialog && openApplicationId && (
-        <Dialog open={showLoanReviewDialog} onOpenChange={setShowLoanReviewDialog}>
-          <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Loan Application Review</DialogTitle>
-              <DialogDescription>
-                Review the details of this loan application.
-              </DialogDescription>
-            </DialogHeader>
-            <LoanApplicationReview applicationId={openApplicationId} />
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* Loan Details Dialog */}
+      <Dialog open={showApplicationDetailsDialog} onOpenChange={setShowApplicationDetailsDialog}>
+        <DialogContent className="sm:max-w-[900px] p-0">
+          {openApplicationId && (
+            <LoanApplicationDetails 
+              applicationId={openApplicationId} 
+              onClose={() => setShowApplicationDetailsDialog(false)} 
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      
+      {/* Loan Repayment Dialog */}
+      <Dialog open={showRepaymentDialog} onOpenChange={setShowRepaymentDialog}>
+        <DialogContent className="sm:max-w-[700px] p-0">
+          <RepaymentForm 
+            onClose={() => setShowRepaymentDialog(false)} 
+            preSelectedLoan={selectedLoanId || undefined}
+          />
+        </DialogContent>
+      </Dialog>
     </MainLayout>
   );
 };
